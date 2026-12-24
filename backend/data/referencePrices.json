@@ -1,0 +1,342 @@
+{
+  "metadata": {
+    "disclaimer": "Entries with sourceType ending in _DEMO are SYNTHETIC and not official. NPPA_REPORTED entries are transcribed from published reports, are UNVERIFIED and may be superseded. Check nppa.gov.in before real-world use.",
+    "demoThresholds": {
+      "label": "DEMO-ONLY CONFIGURABLE THRESHOLDS",
+      "consumableMarkupMediumPct": 40,
+      "consumableMarkupHighPct": 100,
+      "referenceDeviationMediumPct": 35,
+      "nppaGstAllowancePct": 12
+    }
+  },
+  "entries": [
+    {
+      "id": "SYN-CONS-001",
+      "productName": "Nitrile Examination Gloves (Box of 100)",
+      "aliases": [
+        "nitrile gloves",
+        "examination gloves",
+        "disposable gloves box"
+      ],
+      "category": "consumable",
+      "strength": null,
+      "formulation": "Disposable Medical Consumable",
+      "packSize": "100 pcs",
+      "unit": "box",
+      "referencePrice": 450,
+      "sourceType": "MAHARASHTRA_SURVEY_DEMO",
+      "sourceLabel": "Synthetic Demo Benchmark (Illustrative Maharashtra Consumable Survey Format)",
+      "applicableDate": "2025-01-15",
+      "applicabilityConditions": "Indicative retail/survey benchmark for demonstration only; not a legally binding price ceiling.",
+      "isLegallyBindingCeiling": false
+    },
+    {
+      "id": "SYN-CONS-002",
+      "productName": "IV Cannula 20G",
+      "aliases": [
+        "iv cannula 20g",
+        "venflon 20g",
+        "intravenous cannula 20g"
+      ],
+      "category": "consumable",
+      "strength": "20G",
+      "formulation": "Sterile Consumable",
+      "packSize": "1 unit",
+      "unit": "piece",
+      "referencePrice": 85,
+      "sourceType": "MAHARASHTRA_SURVEY_DEMO",
+      "sourceLabel": "Synthetic Demo Benchmark (Illustrative Maharashtra Consumable Survey Format)",
+      "applicableDate": "2025-01-15",
+      "applicabilityConditions": "Indicative benchmark for demonstration only; brand and hospital procurement costs may vary.",
+      "isLegallyBindingCeiling": false
+    },
+    {
+      "id": "SYN-CONS-003",
+      "productName": "Disposable Syringe 5ml",
+      "aliases": [
+        "syringe 5ml",
+        "disposable syringe 5 ml",
+        "5ml syringe"
+      ],
+      "category": "consumable",
+      "strength": "5ml",
+      "formulation": "Sterile Consumable",
+      "packSize": "1 unit",
+      "unit": "piece",
+      "referencePrice": 15,
+      "sourceType": "MAHARASHTRA_SURVEY_DEMO",
+      "sourceLabel": "Synthetic Demo Benchmark (Illustrative Maharashtra Consumable Survey Format)",
+      "applicableDate": "2025-01-15",
+      "applicabilityConditions": "Indicative benchmark for demonstration only.",
+      "isLegallyBindingCeiling": false
+    },
+    {
+      "id": "SYN-MED-001",
+      "productName": "Paracetamol 500mg Tablet",
+      "aliases": [
+        "paracetamol 500mg",
+        "tab paracetamol 500mg",
+        "acetaminophen 500mg"
+      ],
+      "category": "medicine",
+      "strength": "500mg",
+      "formulation": "Tablet",
+      "packSize": "10 tablets",
+      "unit": "strip",
+      "referencePrice": 12,
+      "sourceType": "NPPA_DEMO",
+      "sourceLabel": "Synthetic Demo Entry (Illustrative NPPA Ceiling Price Format)",
+      "applicableDate": "2025-02-01",
+      "applicabilityConditions": "NPPA ceilings apply strictly to notified scheduled formulations matching exact strength and pack size.",
+      "isLegallyBindingCeiling": false
+    },
+    {
+      "id": "SYN-DIAG-001",
+      "productName": "Complete Blood Count (CBC)",
+      "aliases": [
+        "cbc",
+        "complete blood count",
+        "hemogram cbc"
+      ],
+      "category": "diagnostic",
+      "strength": null,
+      "formulation": "Pathology Test",
+      "packSize": "1 test",
+      "unit": "test",
+      "referencePrice": 250,
+      "sourceType": "CGHS_DEMO",
+      "sourceLabel": "Synthetic Demo Entry (Illustrative CGHS Rate Format)",
+      "applicableDate": "2025-01-01",
+      "applicabilityConditions": "CGHS rates apply only to eligible beneficiaries at empanelled hospitals under specified conditions.",
+      "isLegallyBindingCeiling": false
+    },
+    {
+      "id": "SYN-PROC-001",
+      "productName": "Laparoscopic Appendectomy Package",
+      "aliases": [
+        "laparoscopic appendectomy",
+        "appendectomy surgery"
+      ],
+      "category": "procedure",
+      "strength": null,
+      "formulation": "Surgical Package",
+      "packSize": "1 procedure",
+      "unit": "package",
+      "referencePrice": 22000,
+      "sourceType": "PMJAY_DEMO",
+      "sourceLabel": "Synthetic Demo Entry (Illustrative PM-JAY Package Format)",
+      "applicableDate": "2025-01-01",
+      "applicabilityConditions": "PM-JAY package rates apply strictly to eligible scheme beneficiaries for bundled packages, not individual non-scheme private bill line items.",
+      "isLegallyBindingCeiling": false
+    },
+    {
+      "id": "NPPA-REP-001",
+      "productName": "Paracetamol Tablet 650mg",
+      "aliases": [
+        "paracetamol 650mg tablet"
+      ],
+      "category": "medicine",
+      "strength": "650mg",
+      "formulation": "Tablet",
+      "packSize": null,
+      "unit": "tablet",
+      "referencePrice": 1.78,
+      "sourceType": "NPPA_REPORTED",
+      "sourceLabel": "NPPA ceiling price as reported by a secondary source (unverified)",
+      "sourceUrl": "https://medicaldialogues.in/news/industry/pharma/nppa-revises-ceiling-price-of-107-scheduled-formulations-details-104570",
+      "applicableDate": "2022-12-24",
+      "applicabilityConditions": "Per-tablet ceiling price excluding GST, transcribed from a published report. Not checked against the current NPPA notification; later revisions may apply. Confirm at nppa.gov.in before relying on it.",
+      "isLegallyBindingCeiling": true,
+      "verified": false,
+      "lastVerifiedAt": null
+    },
+    {
+      "id": "NPPA-REP-002",
+      "productName": "Allopurinol Tablet 300mg",
+      "aliases": [
+        "allopurinol 300mg tablet"
+      ],
+      "category": "medicine",
+      "strength": "300mg",
+      "formulation": "Tablet",
+      "packSize": null,
+      "unit": "tablet",
+      "referencePrice": 5.02,
+      "sourceType": "NPPA_REPORTED",
+      "sourceLabel": "NPPA ceiling price as reported by a secondary source (unverified)",
+      "sourceUrl": "https://medicaldialogues.in/news/industry/pharma/nppa-revises-ceiling-price-of-107-scheduled-formulations-details-104570",
+      "applicableDate": "2022-12-24",
+      "applicabilityConditions": "Per-tablet ceiling price excluding GST, transcribed from a published report. Not checked against the current NPPA notification; later revisions may apply. Confirm at nppa.gov.in before relying on it.",
+      "isLegallyBindingCeiling": true,
+      "verified": false,
+      "lastVerifiedAt": null
+    },
+    {
+      "id": "NPPA-REP-003",
+      "productName": "Lorazepam Tablet 1mg",
+      "aliases": [
+        "lorazepam 1mg tablet"
+      ],
+      "category": "medicine",
+      "strength": "1mg",
+      "formulation": "Tablet",
+      "packSize": null,
+      "unit": "tablet",
+      "referencePrice": 2.06,
+      "sourceType": "NPPA_REPORTED",
+      "sourceLabel": "NPPA ceiling price as reported by a secondary source (unverified)",
+      "sourceUrl": "https://medicaldialogues.in/news/industry/pharma/nppa-revises-ceiling-price-of-107-scheduled-formulations-details-104570",
+      "applicableDate": "2022-12-24",
+      "applicabilityConditions": "Per-tablet ceiling price excluding GST, transcribed from a published report. Not checked against the current NPPA notification; later revisions may apply. Confirm at nppa.gov.in before relying on it.",
+      "isLegallyBindingCeiling": true,
+      "verified": false,
+      "lastVerifiedAt": null
+    },
+    {
+      "id": "NPPA-REP-004",
+      "productName": "Lorazepam Tablet 2mg",
+      "aliases": [
+        "lorazepam 2mg tablet"
+      ],
+      "category": "medicine",
+      "strength": "2mg",
+      "formulation": "Tablet",
+      "packSize": null,
+      "unit": "tablet",
+      "referencePrice": 2.51,
+      "sourceType": "NPPA_REPORTED",
+      "sourceLabel": "NPPA ceiling price as reported by a secondary source (unverified)",
+      "sourceUrl": "https://medicaldialogues.in/news/industry/pharma/nppa-revises-ceiling-price-of-107-scheduled-formulations-details-104570",
+      "applicableDate": "2022-12-24",
+      "applicabilityConditions": "Per-tablet ceiling price excluding GST, transcribed from a published report. Not checked against the current NPPA notification; later revisions may apply. Confirm at nppa.gov.in before relying on it.",
+      "isLegallyBindingCeiling": true,
+      "verified": false,
+      "lastVerifiedAt": null
+    },
+    {
+      "id": "NPPA-REP-005",
+      "productName": "Haloperidol Tablet 1.5mg",
+      "aliases": [
+        "haloperidol 1.5mg tablet"
+      ],
+      "category": "medicine",
+      "strength": "1.5mg",
+      "formulation": "Tablet",
+      "packSize": null,
+      "unit": "tablet",
+      "referencePrice": 1.37,
+      "sourceType": "NPPA_REPORTED",
+      "sourceLabel": "NPPA ceiling price as reported by a secondary source (unverified)",
+      "sourceUrl": "https://medicaldialogues.in/news/industry/pharma/nppa-revises-ceiling-price-of-107-scheduled-formulations-details-104570",
+      "applicableDate": "2022-12-24",
+      "applicabilityConditions": "Per-tablet ceiling price excluding GST, transcribed from a published report. Not checked against the current NPPA notification; later revisions may apply. Confirm at nppa.gov.in before relying on it.",
+      "isLegallyBindingCeiling": true,
+      "verified": false,
+      "lastVerifiedAt": null
+    },
+    {
+      "id": "NPPA-REP-006",
+      "productName": "Ascorbic Acid (Vitamin C) Tablet 100mg",
+      "aliases": [
+        "ascorbic acid 100mg tablet"
+      ],
+      "category": "medicine",
+      "strength": "100mg",
+      "formulation": "Tablet",
+      "packSize": null,
+      "unit": "tablet",
+      "referencePrice": 0.21,
+      "sourceType": "NPPA_REPORTED",
+      "sourceLabel": "NPPA ceiling price as reported by a secondary source (unverified)",
+      "sourceUrl": "https://health.punjab.gov.in/sites/default/files/2022%20medicine%20ceiling%20price%20list.pdf",
+      "applicableDate": "2021-03-25",
+      "applicabilityConditions": "Per-tablet ceiling price excluding GST, transcribed from a published report. Not checked against the current NPPA notification; later revisions may apply. Confirm at nppa.gov.in before relying on it.",
+      "isLegallyBindingCeiling": true,
+      "verified": false,
+      "lastVerifiedAt": null
+    },
+    {
+      "id": "NPPA-REP-007",
+      "productName": "Ascorbic Acid (Vitamin C) Tablet 500mg",
+      "aliases": [
+        "ascorbic acid 500mg tablet"
+      ],
+      "category": "medicine",
+      "strength": "500mg",
+      "formulation": "Tablet",
+      "packSize": null,
+      "unit": "tablet",
+      "referencePrice": 1.53,
+      "sourceType": "NPPA_REPORTED",
+      "sourceLabel": "NPPA ceiling price as reported by a secondary source (unverified)",
+      "sourceUrl": "https://health.punjab.gov.in/sites/default/files/2022%20medicine%20ceiling%20price%20list.pdf",
+      "applicableDate": "2021-03-25",
+      "applicabilityConditions": "Per-tablet ceiling price excluding GST, transcribed from a published report. Not checked against the current NPPA notification; later revisions may apply. Confirm at nppa.gov.in before relying on it.",
+      "isLegallyBindingCeiling": true,
+      "verified": false,
+      "lastVerifiedAt": null
+    },
+    {
+      "id": "NPPA-REP-008",
+      "productName": "Bare Metal Stent (coronary)",
+      "aliases": [
+        "bare metal stent",
+        "bms stent"
+      ],
+      "category": "implant",
+      "strength": null,
+      "formulation": "Coronary stent",
+      "packSize": null,
+      "unit": "stent",
+      "referencePrice": 10762.15,
+      "sourceType": "NPPA_REPORTED",
+      "sourceLabel": "NPPA coronary stent ceiling price, effective 1 Apr 2026, as reported by a secondary source (unverified)",
+      "sourceUrl": "https://medicaldialogues.in/news/industry/medical-devices/nppa-revises-coronary-stent-prices-des-at-rs-39186-and-bms-at-rs-10762-from-april-2026-168192",
+      "applicableDate": "2026-04-01",
+      "applicabilityConditions": "Ceiling per stent excluding GST. NPPA requires hospitals billing patients directly to show the stent separately with category, brand and batch. Ceilings are revised each April; confirm the current notification at nppa.gov.in.",
+      "isLegallyBindingCeiling": true,
+      "verified": false,
+      "lastVerifiedAt": null,
+      "requiredAny": [
+        [
+          "bare",
+          "metal"
+        ],
+        [
+          "bms"
+        ]
+      ]
+    },
+    {
+      "id": "NPPA-REP-009",
+      "productName": "Drug Eluting Stent (coronary, incl. BVS and biodegradable)",
+      "aliases": [
+        "drug eluting stent",
+        "des stent"
+      ],
+      "category": "implant",
+      "strength": null,
+      "formulation": "Coronary stent",
+      "packSize": null,
+      "unit": "stent",
+      "referencePrice": 39186.03,
+      "sourceType": "NPPA_REPORTED",
+      "sourceLabel": "NPPA coronary stent ceiling price, effective 1 Apr 2026, as reported by a secondary source (unverified)",
+      "sourceUrl": "https://medicaldialogues.in/news/industry/medical-devices/nppa-revises-coronary-stent-prices-des-at-rs-39186-and-bms-at-rs-10762-from-april-2026-168192",
+      "applicableDate": "2026-04-01",
+      "applicabilityConditions": "Ceiling per stent excluding GST. NPPA requires hospitals billing patients directly to show the stent separately with category, brand and batch. Ceilings are revised each April; confirm the current notification at nppa.gov.in.",
+      "isLegallyBindingCeiling": true,
+      "verified": false,
+      "lastVerifiedAt": null,
+      "requiredAny": [
+        [
+          "drug",
+          "eluting"
+        ],
+        [
+          "des"
+        ]
+      ]
+    }
+  ]
+}

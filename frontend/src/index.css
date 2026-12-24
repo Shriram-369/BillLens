@@ -1,0 +1,71 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body {
+  background-color: #F8F6F1;
+  background-image: radial-gradient(40rem 24rem at 100% 0, rgba(245,165,36,.10), transparent 70%), radial-gradient(40rem 24rem at 0 30%, rgba(15,118,110,.08), transparent 70%);
+  background-attachment: fixed;
+  color: #0A1F33;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+/* Dark theme: class-based overrides of the light utility colours. */
+html.dark { color-scheme: dark; }
+.dark body { background: #0b1220; color: #e2e8f0; }
+.dark .bg-white, .dark .bg-white\/95 { background-color: #111827; }
+.dark .bg-slate-50 { background-color: #0b1220; }
+.dark .bg-slate-100 { background-color: #1e293b; }
+.dark .bg-navy-900 { background-color: #2563eb; }
+.dark .text-navy-900, .dark .text-slate-900 { color: #f1f5f9; }
+.dark .text-slate-800, .dark .text-slate-700, .dark .text-slate-600 { color: #cbd5e1; }
+.dark .text-slate-500, .dark .text-slate-400 { color: #94a3b8; }
+.dark .border-slate-200, .dark .border-slate-300, .dark .divide-slate-200 > * + * { border-color: #334155; }
+.dark input, .dark textarea, .dark select { background-color: #0f172a; color: #f1f5f9; }
+
+.dark .bg-teal-50 { background-color: #0f2f2c; }
+.dark .bg-amber-50 { background-color: #3b2a0b; }
+.dark .bg-red-50 { background-color: #3b1212; }
+.dark .text-teal-800, .dark .text-teal-700 { color: #5eead4; }
+.dark .text-red-700 { color: #fca5a5; }
+.dark .hover\:bg-slate-100:hover { background-color: #1e293b; }
+.dark .recharts-wrapper [fill="#0F172A"] { fill: #93c5fd; }
+.dark .recharts-wrapper [fill="#1E3A8A"] { fill: #60a5fa; }
+.dark .recharts-cartesian-grid line { stroke: #334155; }
+.dark .recharts-legend-item-text { color: #cbd5e1 !important; }
+details > summary::-webkit-details-marker { display: none; }
+.dark [class*="bg-teal-50/"], .dark [class*="bg-amber-50/"] { background-color: #0f2f2c; }
+.dark .border-teal-200 { border-color: #115e59; }
+.dark .text-teal-900, .dark .text-teal-800 { color: #99f6e4; }
+.dark .text-teal-700 { color: #5eead4; }
+
+/* ---- v7 visual identity: warm paper, ink navy, teal + lens amber, serif display ---- */
+h1, h2, h3 { font-family: Fraunces, Georgia, serif; letter-spacing: -0.015em; }
+h1 { font-weight: 700 !important; }
+h2 { font-weight: 600; }
+.bg-slate-50 { background-color: rgba(146, 110, 50, 0.055); }
+.border-slate-200 { border-color: rgba(10, 31, 51, 0.1); }
+.shadow-sm { box-shadow: 0 1px 2px rgba(10,31,51,.05), 0 10px 28px -14px rgba(10,31,51,.18); }
+.bg-white\/95 { background-color: rgba(248, 246, 241, 0.85); }
+.bg-navy-900 { background-image: linear-gradient(180deg, #14507A, #0A1F33); }
+.dark .bg-navy-900 { background-image: none; }
+a, button { transition: background-color .15s, box-shadow .15s, transform .15s, color .15s; }
+:focus-visible { outline: 3px solid #0F766E; outline-offset: 2px; border-radius: 6px; }
+::selection { background: rgba(245,165,36,.35); }
+.hero-bg { background-image: radial-gradient(52rem 26rem at 88% -8%, rgba(245,165,36,.22), transparent 62%), radial-gradient(46rem 26rem at -8% 8%, rgba(15,118,110,.18), transparent 62%); }
+.dark .hero-bg { background-image: radial-gradient(52rem 26rem at 88% -8%, rgba(245,165,36,.10), transparent 62%), radial-gradient(46rem 26rem at -8% 8%, rgba(20,184,166,.12), transparent 62%); }
+.lens-ring { position: absolute; border-radius: 9999px; border: 6px solid #F5A524; box-shadow: 0 0 0 12px rgba(245,165,36,.16), inset 0 0 28px rgba(245,165,36,.3); pointer-events: none; }
+.lift { transition: transform .2s, box-shadow .2s; }
+.lift:hover { transform: translateY(-3px); box-shadow: 0 18px 40px -18px rgba(10,31,51,.35); }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } .lift:hover { transform: none; } }
+
+/* Accessibility: contrast fixes found by the axe scan */
+.text-slate-400 { color: #64748b; }
+.dark .bg-navy-900 { background-color: #1d4ed8; }
+.dark .bg-navy-900 [class*="text-slate-"], .dark .bg-navy-900 [class*="text-teal-"] { color: #e2e8f0; }
+.dark .text-blue-900 { color: #93c5fd; }
+
+.bg-teal-600 { background-color: #0f766e; }
+
+.text-slate-500, .text-slate-400 { color: #526072; }
+.dark .text-amber-700, .dark .text-amber-800 { color: #fcd34d; }

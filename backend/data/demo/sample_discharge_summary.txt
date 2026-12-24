@@ -1,0 +1,22 @@
+*** SYNTHETIC DEMONSTRATION DISCHARGE SUMMARY — NOT A REAL PATIENT RECORD ***
+Sunrise Multi-Specialty Hospital (Demo)
+Patient Name: Aarav Kulkarni (Synthetic Demo)
+Admission Date: 2026-03-11 | Discharge Date: 2026-03-14
+
+DIAGNOSES:
+- Acute Uncomplicated Appendicitis
+
+PROCEDURES PERFORMED:
+- Laparoscopic Appendectomy under general anesthesia on 2026-03-12
+
+DIAGNOSTIC TESTS PERFORMED:
+- Complete Blood Count (CBC) on 2026-03-11
+- Ultrasound Abdomen & Pelvis on 2026-03-11
+
+MEDICINES ADMINISTERED / PRESCRIBED:
+- Inj. Ceftriaxone 1g IV
+- Tab. Paracetamol 500mg SOS
+
+OTHER RELEVANT INFORMATION:
+- Patient admitted to Semi-Private ward for 3 days.
+- Post-operative recovery uneventful. No neurological symptoms noted.

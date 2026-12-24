@@ -1,0 +1,19 @@
+*** SYNTHETIC DEMONSTRATION HOSPITAL BILL — NOT A REAL PATIENT RECORD ***
+Sunrise Multi-Specialty Hospital (Demo)
+Bill No: DEMO-INV-2026-0419
+Bill Date: 2026-03-14
+Patient Name: Aarav Kulkarni (Synthetic Demo)
+
+ITEMIZED BILL DETAILS:
+1. Semi-Private Room Charges | Category: room_charge | Qty: 3 | Unit Price: 4500 | Total: 13500
+2. Laparoscopic Appendectomy | Category: procedure | Qty: 1 | Unit Price: 38000 | Total: 38000
+3. Complete Blood Count (CBC) | Category: diagnostic | Qty: 1 | Unit Price: 650 | Total: 650
+4. Complete Blood Count (CBC) | Category: diagnostic | Qty: 1 | Unit Price: 650 | Total: 650
+5. MRI Brain Plain | Category: diagnostic | Qty: 1 | Unit Price: 7500 | Total: 7500
+6. IV Cannula 20G | Category: consumable | Qty: 2 | Unit Price: 420 | Total: 840
+7. Nitrile Examination Gloves (Box of 100) | Category: consumable | Qty: 1 | Unit Price: 1650 | Total: 1650
+8. Paracetamol 500mg Tablet | Category: medicine | Qty: 2 | Unit Price: 15 | Total: 30
+9. Ceftriaxone 1g Injection | Category: medicine | Qty: 4 | Unit Price: 180 | Total: 720
+10. Surgeon Consultation Fee | Category: consultation | Qty: 2 | Unit Price: 1200 | Total: 2400
+
+TOTAL BILL AMOUNT: 65940

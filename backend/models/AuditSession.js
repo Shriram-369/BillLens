@@ -1,0 +1,44 @@
+const mongoose = require('mongoose');
+
+const dischargeSummarySchema = new mongoose.Schema(
+  {
+    procedures: [{ type: String }],
+    diagnoses: [{ type: String }],
+    medicines: [{ type: String }],
+    tests: [{ type: String }],
+    otherRelevantInformation: [{ type: String }],
+  },
+  { _id: false }
+);
+
+const auditSessionSchema = new mongoose.Schema(
+  {
+    sessionId: { type: String, required: true, unique: true, index: true },
+    owner: { type: mongoose.Schema.Types.ObjectId, index: true },
+    patientName: { type: String, default: null },
+    hospitalName: { type: String, default: null },
+    billNumber: { type: String, default: null },
+    billDate: { type: String, default: null },
+    totalAmount: { type: Number, default: 0 },
+    dischargeSummary: {
+      type: dischargeSummarySchema,
+      default: () => ({
+        procedures: [],
+        diagnoses: [],
+        medicines: [],
+        tests: [],
+        otherRelevantInformation: [],
+      }),
+    },
+    extractionWarnings: [{ type: String }],
+    status: {
+      type: String,
+      enum: ['created', 'uploaded', 'extracted', 'reviewed', 'analyzed', 'failed'],
+      default: 'created',
+    },
+    createdAt: { type: Date, default: Date.now },
+  },
+  { timestamps: false }
+);
+
+module.exports = mongoose.model('AuditSession', auditSessionSchema);

@@ -1,0 +1,51 @@
+import axios from 'axios';
+
+export const API_URL =
+  import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+
+const api = axios.create({
+  baseURL: API_URL,
+  timeout: 120000,
+  withCredentials: true,
+});
+
+export const auditApi = {
+  health: () => api.get('/health'),
+  createSession: () => api.post('/audits'),
+  createDemoSession: () => api.post('/audits/demo'),
+  getSession: (id) => api.get(`/audits/${id}`),
+  uploadDocuments: (id, formData, onUploadProgress) =>
+    api.post(`/audits/${id}/upload`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      onUploadProgress,
+    }),
+  extractData: (id) => api.post(`/audits/${id}/extract`),
+  getExtractedData: (id) => api.get(`/audits/${id}/extracted-data`),
+  updateExtractedData: (id, payload) =>
+    api.put(`/audits/${id}/extracted-data`, payload),
+  analyzeAudit: (id) => api.post(`/audits/${id}/analyze`),
+  getFindings: (id) => api.get(`/audits/${id}/findings`),
+  generateExplanations: (id, language = 'en') => api.post(`/audits/${id}/explanation`, { language }),
+  list: () => api.get('/audits'),
+  remove: (id) => api.delete(`/audits/${id}`),
+  getEvidence: (id) => api.get(`/audits/${id}/evidence`),
+  documentFileUrl: (id, docId) => `${API_URL}/audits/${id}/documents/${docId}/file`,
+  ask: (id, question) => api.post(`/audits/${id}/ask`, { question }),
+  generateLetter: (id) => api.post(`/audits/${id}/dispute-letter`),
+  downloadLetterPdf: (id, letterText) =>
+    api.post(
+      `/audits/${id}/dispute-letter`,
+      { downloadPdf: true, letterText },
+      { responseType: 'blob' }
+    ),
+  getReportDownloadUrl: (id) => `${API_URL}/audits/${id}/report`,
+};
+
+export default api;
+
+export const authApi = {
+  me: () => api.get('/auth/me', { timeout: 8000 }),
+  login: (b) => api.post('/auth/login', b),
+  register: (b) => api.post('/auth/register', b),
+  logout: () => api.post('/auth/logout'),
+};

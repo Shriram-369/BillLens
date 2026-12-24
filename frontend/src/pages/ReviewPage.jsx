@@ -1,0 +1,281 @@
+import React, { useEffect, useState } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
+import { Plus, Trash2, AlertTriangle, ArrowRight } from 'lucide-react';
+import ProgressStepper from '../components/ProgressStepper';
+import LoadingSpinner from '../components/LoadingSpinner';
+import { auditApi } from '../services/api';
+
+const CATEGORIES = [
+  'procedure',
+  'medicine',
+  'diagnostic',
+  'consumable',
+  'room_charge',
+  'consultation',
+  'other',
+];
+
+export default function ReviewPage() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
+  const [warnings, setWarnings] = useState([]);
+
+  const [meta, setMeta] = useState({
+    hospitalName: '',
+    patientName: '',
+    billNumber: '',
+    billDate: '',
+    totalAmount: 0,
+  });
+  const [items, setItems] = useState([]);
+  const [dischargeSummary, setDischargeSummary] = useState({
+    procedures: [],
+    diagnoses: [],
+    medicines: [],
+    tests: [],
+    otherRelevantInformation: [],
+  });
+
+  useEffect(() => {
+    const fetchExtracted = async () => {
+      try {
+        const res = await auditApi.getExtractedData(id);
+        const { session, items: fetchedItems } = res.data.data;
+        setMeta({
+          hospitalName: session.hospitalName || '',
+          patientName: session.patientName || '',
+          billNumber: session.billNumber || '',
+          billDate: session.billDate || '',
+          totalAmount: session.totalAmount || 0,
+        });
+        setItems(fetchedItems || []);
+        setDischargeSummary(
+          session.dischargeSummary || {
+            procedures: [],
+            diagnoses: [],
+            medicines: [],
+            tests: [],
+            otherRelevantInformation: [],
+          }
+        );
+        setWarnings(session.extractionWarnings || []);
+      } catch (err) {
+        setError(err.response?.data?.error || 'Could not load extracted data.');
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchExtracted();
+  }, [id]);
+
+  const updateItem = (idx, field, value) => {
+    setItems((prev) =>
+      prev.map((item, i) => (i === idx ? { ...item, [field]: value } : item))
+    );
+  };
+
+  const addItem = () => {
+    setItems((prev) => [
+      ...prev,
+      {
+        itemName: '',
+        category: 'other',
+        quantity: 1,
+        unitPrice: 0,
+        totalPrice: 0,
+        confidence: 1,
+      },
+    ]);
+  };
+
+  const removeItem = (idx) => {
+    setItems((prev) => prev.filter((_, i) => i !== idx));
+  };
+
+  const handleSaveAndAudit = async () => {
+    setError('');
+    try {
+      setSubmitting(true);
+      await auditApi.updateExtractedData(id, {
+        ...meta,
+        totalAmount: Number(meta.totalAmount) || 0,
+        items,
+        dischargeSummary,
+      });
+      await auditApi.analyzeAudit(id);
+      await auditApi.generateExplanations(id);
+      navigate(`/audit/${id}/results`);
+    } catch (err) {
+      setError(err.response?.data?.error || 'Audit execution failed.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  if (loading) return <LoadingSpinner message="Loading extracted bill data..." />;
+
+  return (
+    <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+      <ProgressStepper currentStep={1} />
+
+      <div className="mb-6">
+        <h1 className="text-2xl font-bold text-navy-900">Review & Confirm Extracted Data</h1>
+        <p className="mt-1 text-sm text-slate-600">
+          OCR and AI extraction can occasionally misread scanned text. Verify or edit any
+          fields below before running the deterministic audit engine.
+        </p>
+      </div>
+
+      {warnings.length > 0 && (
+        <div className="mb-6 rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-800">
+          <div className="flex items-center gap-2 font-semibold">
+            <AlertTriangle className="h-4 w-4" /> Extraction Notices
+          </div>
+          <ul className="mt-1.5 list-disc space-y-1 pl-5">
+            {warnings.map((w, idx) => (
+              <li key={idx}>{w}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {error && (
+        <div className="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+          {error}
+        </div>
+      )}
+
+      <div className="mb-6 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <h2 className="mb-4 text-sm font-bold text-navy-900">Hospital & Bill Details</h2>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+          {[
+            ['Hospital Name', 'hospitalName', 'text'],
+            ['Patient Name', 'patientName', 'text'],
+            ['Bill Number', 'billNumber', 'text'],
+            ['Bill Date', 'billDate', 'text'],
+            ['Total Amount (INR)', 'totalAmount', 'number'],
+          ].map(([label, key, type]) => (
+            <div key={key}>
+              <label className="block text-xs font-medium text-slate-500">{label}</label>
+              <input
+                type={type}
+                value={meta[key]}
+                onChange={(e) => setMeta({ ...meta, [key]: e.target.value })}
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none"
+              />
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="mb-6 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="mb-4 flex items-center justify-between">
+          <h2 className="text-sm font-bold text-navy-900">
+            Extracted Bill Line Items ({items.length})
+          </h2>
+          <button
+            type="button"
+            onClick={addItem}
+            className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            <Plus className="h-3.5 w-3.5" /> Add Line Item
+          </button>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="min-w-full divide-y divide-slate-200 text-sm">
+            <thead className="bg-slate-50 text-xs text-slate-500">
+              <tr>
+                <th className="px-3 py-2 text-left">Item Name</th>
+                <th className="px-3 py-2 text-left">Category</th>
+                <th className="px-3 py-2 text-left">Qty</th>
+                <th className="px-3 py-2 text-left">Unit Price</th>
+                <th className="px-3 py-2 text-left">Total Price</th>
+                <th className="px-3 py-2 text-left">Conf.</th>
+                <th className="px-3 py-2"></th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {items.map((item, idx) => (
+                <tr key={idx} className={item.confidence < 0.65 ? 'bg-amber-50/40' : ''}>
+                  <td className="px-2 py-2">
+                    <input
+                      value={item.itemName}
+                      onChange={(e) => updateItem(idx, 'itemName', e.target.value)}
+                      className="w-full min-w-[180px] rounded border border-slate-300 px-2 py-1 text-sm"
+                    />
+                  </td>
+                  <td className="px-2 py-2">
+                    <select
+                      value={item.category}
+                      onChange={(e) => updateItem(idx, 'category', e.target.value)}
+                      className="rounded border border-slate-300 px-2 py-1 text-xs"
+                    >
+                      {CATEGORIES.map((c) => (
+                        <option key={c} value={c}>
+                          {c}
+                        </option>
+                      ))}
+                    </select>
+                  </td>
+                  <td className="px-2 py-2">
+                    <input
+                      type="number"
+                      value={item.quantity}
+                      onChange={(e) => updateItem(idx, 'quantity', Number(e.target.value))}
+                      className="w-16 rounded border border-slate-300 px-2 py-1 text-sm"
+                    />
+                  </td>
+                  <td className="px-2 py-2">
+                    <input
+                      type="number"
+                      value={item.unitPrice}
+                      onChange={(e) => updateItem(idx, 'unitPrice', Number(e.target.value))}
+                      className="w-24 rounded border border-slate-300 px-2 py-1 text-sm"
+                    />
+                  </td>
+                  <td className="px-2 py-2">
+                    <input
+                      type="number"
+                      value={item.totalPrice}
+                      onChange={(e) => updateItem(idx, 'totalPrice', Number(e.target.value))}
+                      className="w-24 rounded border border-slate-300 px-2 py-1 text-sm"
+                    />
+                  </td>
+                  <td className="px-2 py-2 text-xs text-slate-500">
+                    {Math.round((item.confidence || 0.7) * 100)}%
+                  </td>
+                  <td className="px-2 py-2">
+                    <button
+                      type="button"
+                      onClick={() => removeItem(idx)}
+                      className="text-slate-400 hover:text-red-600"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div className="flex justify-end">
+        <button
+          type="button"
+          disabled={submitting}
+          onClick={handleSaveAndAudit}
+          className="inline-flex items-center gap-2 rounded-xl bg-navy-900 px-6 py-3 text-sm font-semibold text-white hover:bg-navy-700 disabled:opacity-50"
+        >
+          {submitting ? 'Running Audit Engine & AI Explanations...' : 'Run Medical Bill Audit'}
+          <ArrowRight className="h-4 w-4" />
+        </button>
+      </div>
+    </div>
+  );
+}
