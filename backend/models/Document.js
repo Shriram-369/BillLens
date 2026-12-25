@@ -17,6 +17,7 @@ const documentSchema = new mongoose.Schema({
   localPath: { type: String, default: null },
   fileUrl: { type: String, default: null },
   extractedText: { type: String, default: '' },
+  extractedData: { type: Object, default: null },
   ocrLines: { type: Array, default: [] },
   ocrConfidence: { type: Number, default: null },
   extractionStatus: {

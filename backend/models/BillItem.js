@@ -7,7 +7,9 @@ const billItemSchema = new mongoose.Schema({
     required: true,
     index: true,
   },
-  itemName: { type: String, required: true },
+  sourceDocumentId: { type: mongoose.Schema.Types.ObjectId },
+    sourceDocumentType: { type: String },
+    itemName: { type: String, required: true },
   normalizedName: { type: String, required: true, index: true },
   category: {
     type: String,

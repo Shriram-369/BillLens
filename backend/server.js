@@ -6,6 +6,8 @@ const connectDB = require('./config/db');
 const auditRoutes = require('./routes/auditRoutes');
 const { router: authRouter, requireAuth } = require('./auth');
 const log = require('./utils/logger');
+const sweep = require('./utils/retention');
+const medicineRoutes = require('./routes/medicineRoutes');
 const crypto = require('crypto');
 const errorHandler = require('./middleware/errorMiddleware');
 
@@ -32,7 +34,11 @@ app.get('/api/health/ready', (req, res) => {
   const dbUp = require('mongoose').connection.readyState === 1;
   res.status(dbUp ? 200 : 503).json({ ready: dbUp, database: dbUp ? 'up' : 'down', gemini: Boolean(process.env.GEMINI_API_KEY && process.env.GEMINI_MODEL) ? 'configured' : 'not configured' });
 });
+const upDir = require('path').join(__dirname, 'uploads'), keepDays = Number(process.env.DOCUMENT_RETENTION_DAYS) || 30;
+sweep(upDir, keepDays);
+setInterval(() => sweep(upDir, keepDays), 864e5).unref();
 app.use('/api/auth', authRouter);
+app.use('/api/medicines', requireAuth, medicineRoutes);
 app.use('/api/audits', requireAuth);
 app.use('/api', auditRoutes);
 app.use((err, req, res, next) => { log.error('request_failed', { method: req.method, route: req.baseUrl, status: err.statusCode || 500, error: err.message }); next(err); });

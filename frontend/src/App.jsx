@@ -8,6 +8,7 @@ import LandingPage from './pages/LandingPage';
 import AnalyzePage from './pages/AnalyzePage';
 import ReviewPage from './pages/ReviewPage';
 import ResultsPage from './pages/ResultsPage';
+import MedicinePage from './pages/MedicinePage';
 import ProfilePage from './pages/ProfilePage';
 import LetterPage from './pages/LetterPage';
 
@@ -29,6 +30,7 @@ export default function App() {
         {user === undefined && pathname !== '/' ? <p className="p-8 text-center text-slate-600">Checking your session…</p> : gated ? <AuthPage onAuth={setUser} /> : (
         <Routes>
           <Route path="/" element={<LandingPage />} />
+          <Route path="/medicines" element={<MedicinePage />} />
           <Route path="/profile" element={user ? <ProfilePage user={user} dark={dark} onToggleTheme={() => setDark(!dark)} /> : null} />
           <Route path="/analyze" element={<AnalyzePage />} />
           <Route path="/audit/:id/review" element={<ReviewPage />} />

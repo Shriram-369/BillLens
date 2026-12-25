@@ -227,7 +227,7 @@ exports.extractAuditData = async (req, res, next) => {
     }
 
     const warnings = [];
-    let billTextCombined = '';
+    const billDocs = [];
     let dischargeTextCombined = '';
 
     for (const docRecord of documents) {
@@ -245,14 +245,12 @@ exports.extractAuditData = async (req, res, next) => {
         if (ocrResult.warning) warnings.push(`${docRecord.originalName}: ${ocrResult.warning}`);
 
         if (['hospital_bill', 'pharmacy_bill', 'medical_estimate'].includes(docRecord.documentType)) {
-          billTextCombined += `\n--- ${docRecord.originalName} ---\n${ocrResult.text}\n`;
+          billDocs.push({ doc: docRecord, text: ocrResult.text });
         } else if (docRecord.documentType === 'discharge_summary') {
           dischargeTextCombined += `\n--- ${docRecord.originalName} ---\n${ocrResult.text}\n`;
         }
 
-        if (docRecord.localPath && docRecord.localPath.includes(`${path.sep}uploads${path.sep}`)) {
-          fs.unlink(docRecord.localPath, () => {});
-        }
+        // Files are kept (private) until the audit is deleted or the retention period ends.
       } catch (ocrErr) {
         docRecord.extractionStatus = 'failed';
         await docRecord.save();
@@ -261,26 +259,34 @@ exports.extractAuditData = async (req, res, next) => {
     }
 
     await BillItem.deleteMany({ auditSessionId: session._id });
-    if (billTextCombined.trim()) {
-      const billResult = await extractStructuredBill(billTextCombined);
-      warnings.push(...billResult.warnings);
-
+    // Each bill document is extracted on its own. Header fields and the total come from the primary
+    // document (hospital bill first); every item remembers which document it came from.
+    const rank = { hospital_bill: 0, pharmacy_bill: 1, medical_estimate: 2 };
+    billDocs.sort((x, y) => rank[x.doc.documentType] - rank[y.doc.documentType]);
+    const categories = ['procedure', 'medicine', 'diagnostic', 'consumable', 'room_charge', 'consultation', 'other'];
+    let primaryDone = false;
+    for (const { doc, text } of billDocs) {
+      if (!text.trim()) continue;
+      const billResult = await extractStructuredBill(text);
+      warnings.push(...billResult.warnings.map((w) => `${doc.originalName}: ${w}`));
       const structured = billResult.data;
-      session.hospitalName = structured.hospitalName || session.hospitalName;
-      session.patientName = structured.patientName || session.patientName;
-      session.billNumber = structured.billNumber || session.billNumber;
-      session.billDate = structured.billDate || session.billDate;
-      session.totalAmount = Number(structured.totalAmount) || 0;
-
-      const itemsToInsert = (structured.items || []).map((item) => ({
+      doc.extractedData = { hospitalName: structured.hospitalName || null, billNumber: structured.billNumber || null, billDate: structured.billDate || null, totalAmount: Number(structured.totalAmount) || null, itemCount: (structured.items || []).length };
+      await doc.save();
+      if (!primaryDone) {
+        session.hospitalName = structured.hospitalName || session.hospitalName;
+        session.patientName = structured.patientName || session.patientName;
+        session.billNumber = structured.billNumber || session.billNumber;
+        session.billDate = structured.billDate || session.billDate;
+        session.totalAmount = Number(structured.totalAmount) || 0;
+        primaryDone = true;
+      }
+      const rows = (structured.items || []).map((item) => ({
         auditSessionId: session._id,
+        sourceDocumentId: doc._id,
+        sourceDocumentType: doc.documentType,
         itemName: item.itemName || 'Unnamed Item',
         normalizedName: normalizeText(item.itemName || 'Unnamed Item'),
-        category: [
-          'procedure', 'medicine', 'diagnostic', 'consumable', 'room_charge', 'consultation', 'other',
-        ].includes(item.category)
-          ? item.category
-          : 'other',
+        category: categories.includes(item.category) ? item.category : 'other',
         quantity: Number(item.quantity) || 1,
         unitPrice: Number(item.unitPrice) || 0,
         totalPrice: Number(item.totalPrice) || 0,
@@ -288,10 +294,7 @@ exports.extractAuditData = async (req, res, next) => {
         pageNumber: Number(item.pageNumber) || 1,
         confidence: typeof item.confidence === 'number' ? item.confidence : 0.7,
       }));
-
-      if (itemsToInsert.length > 0) {
-        await BillItem.insertMany(itemsToInsert);
-      }
+      if (rows.length) await BillItem.insertMany(rows);
     }
 
     if (dischargeTextCombined.trim()) {

@@ -27,6 +27,7 @@ export const auditApi = {
   getFindings: (id) => api.get(`/audits/${id}/findings`),
   generateExplanations: (id, language = 'en') => api.post(`/audits/${id}/explanation`, { language }),
   list: () => api.get('/audits'),
+  searchMedicines: (params) => api.get('/medicines/search', { params }),
   remove: (id) => api.delete(`/audits/${id}`),
   getEvidence: (id) => api.get(`/audits/${id}/evidence`),
   documentFileUrl: (id, docId) => `${API_URL}/audits/${id}/documents/${docId}/file`,

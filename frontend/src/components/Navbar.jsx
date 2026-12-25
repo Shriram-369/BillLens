@@ -30,6 +30,7 @@ export default function Navbar({ user, dark, onToggleTheme, onSignOut }) {
           <a href="/#privacy" className="hidden hover:text-navy-900 sm:inline">
             Privacy
           </a>
+          <Link to="/medicines" className="hidden hover:text-navy-900 sm:inline">Medicine Prices</Link>
           <Link
             to="/analyze"
             className={`rounded-lg px-4 py-2 font-semibold text-white transition ${

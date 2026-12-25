@@ -2,6 +2,24 @@ const fs = require('fs');
 const pdfParse = require('pdf-parse');
 const Tesseract = require('tesseract.js');
 
+// Scanned PDF: render each page to an image (pdf-to-img, no system binaries) and OCR it page by page.
+const ocrScannedPdf = async (buffer, fallbackText) => {
+  const { pdf } = await import('pdf-to-img');
+  const maxPages = Number(process.env.MAX_OCR_PAGES) || 15, lang = process.env.OCR_LANGS || 'eng';
+  const parts = [], confs = [];
+  let page = 0, truncated = false;
+  for await (const image of await pdf(buffer, { scale: 2 })) {
+    if (page >= maxPages) { truncated = true; break; }
+    page += 1;
+    const { data } = await Tesseract.recognize(image, lang);
+    parts.push(`--- page ${page} ---\n${data.text.trim()}`);
+    confs.push((data.confidence || 0) / 100);
+  }
+  const text = parts.join('\n\n').trim() || fallbackText;
+  return { text, confidence: confs.length ? confs.reduce((x, y) => x + y, 0) / confs.length : 0.3, method: 'pdf_ocr', pages: page,
+    warning: truncated ? `Only the first ${maxPages} pages were read.` : 'Scanned PDF read with OCR; please check the extracted values.' };
+};
+
 const extractTextFromFile = async (filePath, mimeType) => {
   if (!fs.existsSync(filePath)) {
     throw new Error('Uploaded file could not be found on disk for processing.');
@@ -22,6 +40,8 @@ const extractTextFromFile = async (filePath, mimeType) => {
         return { text: cleaned, confidence: 0.95, method: 'pdf_parse' };
       }
 
+      return await ocrScannedPdf(dataBuffer, cleaned);
+      // eslint-disable-next-line no-unreachable
       return {
         text: cleaned,
         confidence: 0.35,
