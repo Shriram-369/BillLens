@@ -61,8 +61,11 @@ console.log('E2E passed');
   const A = await user();
   assert.equal((await fetch(`${API}/medicines/search?q=paracetamol`)).status, 401);
   const r = await (await A('/medicines/search?q=drug%20eluting%20stent&packSize=1&mrp=50000')).json();
-  assert.equal(r.data.results.length, 1);
-  assert.equal(r.data.results[0].packCheck.verdict, 'above_with_max_gst');
+  assert.equal(r.data.official.length, 1);
+  assert.equal(r.data.official[0].packCheck.verdict, 'above_with_max_gst');
+  const pc = await (await A('/medicines/search?q=paracetamol%20650')).json();
+  assert.equal(pc.data.official[0].ceiling, 2.05);
+  if (pc.data.productStatus === 'ok') assert.ok(pc.data.products.length > 0);
   assert.equal((await A('/medicines/search?q=a')).status, 400);
   console.log('medicine passed');
 }

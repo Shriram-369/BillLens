@@ -1,13 +1,10 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { search } = require('../services/medicineService');
-test('old tablet ceilings are shown as historical with no verdict', () => {
-  const r = search('paracetamol 650 tablet', { packSize: 15, mrp: 40 });
-  assert.equal(r.length, 1); assert.equal(r[0].superseded, true); assert.equal(r[0].packCheck, null);
-});
-test('never matches a different strength', () => assert.equal(search('paracetamol 500').length, 0));
-test('different strengths stay separate rows', () => { const r = search('lorazepam'); assert.equal(r.length, 2); assert.notEqual(r[0].strength, r[1].strength); });
-test('verdicts never say a price is fine', () => {
-  const v = (mrp) => search('drug eluting stent', { packSize: 1, mrp })[0].packCheck.verdict;
-  assert.equal(v(39000), 'at_or_below_ceiling'); assert.equal(v(42000), 'cannot_tell_gst'); assert.equal(v(50000), 'above_with_max_gst');
-});
+const nppa = require('../services/nppaData');
+const { parseQuery } = require('../services/medicineService');
+const find = (q) => { const p = parseQuery(q); return nppa.officialMatches(p.words, p.strengths, p.nums, p.form); };
+test('2026 list is loaded', () => assert.equal(nppa.load().rows.length, 935));
+test('paracetamol 650 tablet has the 2026 ceiling', () => { const r = find('paracetamol 650 tablet'); assert.equal(r.length, 1); assert.equal(r[0].ceiling, 2.05); });
+test('never returns a different strength', () => assert.ok(find('paracetamol 500').every((r) => r.strengths.includes('500mg'))));
+test('stent ceilings are in the list', () => assert.equal(find('drug eluting stent')[0].ceiling, 39186.03));
+test('combination products need every strength', () => assert.ok(find('amoxicillin 500 clavulanic 125').every((r) => r.strengths.includes('500mg') && r.strengths.includes('125mg'))));

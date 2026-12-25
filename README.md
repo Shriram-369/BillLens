@@ -1,4 +1,13 @@
-# BillLens — AI-Powered Medical Bill Auditing System
+# BillLens
+
+## Medicine data (import once)
+
+    cd backend
+    npm run import:nppa                                   # rebuilds data/nppaCeiling2026.json from data/source/*.csv
+    npm run import:medicines -- path/to/indian_medicine_data.csv   # needs MONGODB_URI; about 254k rows
+
+The NPPA list is not yet checked against the gazette, and the brand file's source and licence are unknown, so it is not committed. Check both before real use.
+ — AI-Powered Medical Bill Auditing System
 
 > **Don't Just Pay Your Medical Bill. Understand It.**
 
