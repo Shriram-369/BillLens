@@ -148,7 +148,9 @@
       "applicabilityConditions": "Per-tablet ceiling price excluding GST, transcribed from a published report. Not checked against the current NPPA notification; later revisions may apply. Confirm at nppa.gov.in before relying on it.",
       "isLegallyBindingCeiling": true,
       "verified": false,
-      "lastVerifiedAt": null
+      "lastVerifiedAt": null,
+      "superseded": true,
+      "supersededBy": "NPPA ceiling price order of 25 March 2026, reported as effective 1 April 2026, which supersedes earlier orders. The current figure for this formulation is not loaded."
     },
     {
       "id": "NPPA-REP-002",
@@ -169,7 +171,9 @@
       "applicabilityConditions": "Per-tablet ceiling price excluding GST, transcribed from a published report. Not checked against the current NPPA notification; later revisions may apply. Confirm at nppa.gov.in before relying on it.",
       "isLegallyBindingCeiling": true,
       "verified": false,
-      "lastVerifiedAt": null
+      "lastVerifiedAt": null,
+      "superseded": true,
+      "supersededBy": "NPPA ceiling price order of 25 March 2026, reported as effective 1 April 2026, which supersedes earlier orders. The current figure for this formulation is not loaded."
     },
     {
       "id": "NPPA-REP-003",
@@ -190,7 +194,9 @@
       "applicabilityConditions": "Per-tablet ceiling price excluding GST, transcribed from a published report. Not checked against the current NPPA notification; later revisions may apply. Confirm at nppa.gov.in before relying on it.",
       "isLegallyBindingCeiling": true,
       "verified": false,
-      "lastVerifiedAt": null
+      "lastVerifiedAt": null,
+      "superseded": true,
+      "supersededBy": "NPPA ceiling price order of 25 March 2026, reported as effective 1 April 2026, which supersedes earlier orders. The current figure for this formulation is not loaded."
     },
     {
       "id": "NPPA-REP-004",
@@ -211,7 +217,9 @@
       "applicabilityConditions": "Per-tablet ceiling price excluding GST, transcribed from a published report. Not checked against the current NPPA notification; later revisions may apply. Confirm at nppa.gov.in before relying on it.",
       "isLegallyBindingCeiling": true,
       "verified": false,
-      "lastVerifiedAt": null
+      "lastVerifiedAt": null,
+      "superseded": true,
+      "supersededBy": "NPPA ceiling price order of 25 March 2026, reported as effective 1 April 2026, which supersedes earlier orders. The current figure for this formulation is not loaded."
     },
     {
       "id": "NPPA-REP-005",
@@ -232,7 +240,9 @@
       "applicabilityConditions": "Per-tablet ceiling price excluding GST, transcribed from a published report. Not checked against the current NPPA notification; later revisions may apply. Confirm at nppa.gov.in before relying on it.",
       "isLegallyBindingCeiling": true,
       "verified": false,
-      "lastVerifiedAt": null
+      "lastVerifiedAt": null,
+      "superseded": true,
+      "supersededBy": "NPPA ceiling price order of 25 March 2026, reported as effective 1 April 2026, which supersedes earlier orders. The current figure for this formulation is not loaded."
     },
     {
       "id": "NPPA-REP-006",
@@ -253,7 +263,9 @@
       "applicabilityConditions": "Per-tablet ceiling price excluding GST, transcribed from a published report. Not checked against the current NPPA notification; later revisions may apply. Confirm at nppa.gov.in before relying on it.",
       "isLegallyBindingCeiling": true,
       "verified": false,
-      "lastVerifiedAt": null
+      "lastVerifiedAt": null,
+      "superseded": true,
+      "supersededBy": "NPPA ceiling price order of 25 March 2026, reported as effective 1 April 2026, which supersedes earlier orders. The current figure for this formulation is not loaded."
     },
     {
       "id": "NPPA-REP-007",
@@ -274,7 +286,9 @@
       "applicabilityConditions": "Per-tablet ceiling price excluding GST, transcribed from a published report. Not checked against the current NPPA notification; later revisions may apply. Confirm at nppa.gov.in before relying on it.",
       "isLegallyBindingCeiling": true,
       "verified": false,
-      "lastVerifiedAt": null
+      "lastVerifiedAt": null,
+      "superseded": true,
+      "supersededBy": "NPPA ceiling price order of 25 March 2026, reported as effective 1 April 2026, which supersedes earlier orders. The current figure for this formulation is not loaded."
     },
     {
       "id": "NPPA-REP-008",

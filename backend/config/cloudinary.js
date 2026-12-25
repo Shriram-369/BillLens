@@ -31,7 +31,7 @@ const uploadPrivateToCloudinary = async (filePath, sessionId) => {
     resource_type: 'auto',
     type: 'authenticated',
   });
-  return result.secure_url;
+  return { url: result.secure_url, publicId: result.public_id, resourceType: result.resource_type };
 };
 
 module.exports = {

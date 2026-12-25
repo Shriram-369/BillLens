@@ -60,9 +60,9 @@ console.log('E2E passed');
 {
   const A = await user();
   assert.equal((await fetch(`${API}/medicines/search?q=paracetamol`)).status, 401);
-  const r = await (await A('/medicines/search?q=paracetamol%20650&packSize=10&mrp=30')).json();
+  const r = await (await A('/medicines/search?q=drug%20eluting%20stent&packSize=1&mrp=50000')).json();
   assert.equal(r.data.results.length, 1);
-  assert.equal(r.data.results[0].packCheck.verdict, 'above_ceiling');
+  assert.equal(r.data.results[0].packCheck.verdict, 'above_with_max_gst');
   assert.equal((await A('/medicines/search?q=a')).status, 400);
   console.log('medicine passed');
 }

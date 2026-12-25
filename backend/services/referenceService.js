@@ -17,7 +17,7 @@ const strengths = (s) => new Set((String(s || '').toLowerCase().match(/\d+(?:\.\
 // Never compare different strengths: if the entry has a strength, the bill item must state the same one.
 // requiredAny: the item must state one of these token sets (e.g. a generic 'stent' must not match a specific stent type).
 const typeOk = (itemName, entry) => !entry.requiredAny || entry.requiredAny.some((set) => set.every((t) => normalizeText(itemName).split(/\s+/).includes(t)));
-const strengthOk = (itemName, entry) => typeOk(itemName, entry) && (!entry.strength || strengths(itemName).has(entry.strength.toLowerCase().replace(/\s/g, '')));
+const strengthOk = (itemName, entry) => !entry.superseded && typeOk(itemName, entry) && (!entry.strength || strengths(itemName).has(entry.strength.toLowerCase().replace(/\s/g, '')));
 const findReferenceMatch = (billItem, entries) => {
   const normItem = normalizeText(billItem.itemName);
 

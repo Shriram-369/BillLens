@@ -3,8 +3,8 @@ const { normalizeText } = require('../utils/normalize');
 
 const SOURCE = 'NPPA_REPORTED';
 const FORMS = { tablet: 'tablet', tablets: 'tablet', tab: 'tablet', capsule: 'capsule', capsules: 'capsule', cap: 'capsule' };
-const GST_ALLOWANCE_PCT = data.metadata?.demoThresholds?.nppaGstAllowancePct ?? 12; // configurable assumption
-const entries = () => data.entries.filter((e) => e.category === 'medicine' && e.sourceType === SOURCE);
+const GST_EXAMPLES = [5, 12]; // illustrative GST rates only; the real rate depends on the product
+const entries = () => data.entries.filter((e) => ['medicine', 'implant'].includes(e.category) && e.sourceType === SOURCE);
 const strengthRe = /(\d+(?:\.\d+)?)\s*(mg|mcg|g|ml|iu)\b/g;
 
 const parseQuery = (q) => {
@@ -30,10 +30,12 @@ const search = (q, { packSize, mrp } = {}) => {
   }).map((e) => {
     const out = { id: e.id, name: e.productName, strength: e.strength, form: e.formulation, unit: e.unit, ceilingPerUnit: e.referencePrice, effectiveDate: e.applicableDate,
       source: e.sourceLabel, sourceUrl: e.sourceUrl, verified: e.verified, conditions: e.applicabilityConditions, equivalence: 'same_composition', packCheck: null };
-    if (packSize > 0) {
-      const max = +(e.referencePrice * packSize).toFixed(2), withAllowance = +(max * (1 + GST_ALLOWANCE_PCT / 100)).toFixed(2);
-      out.packCheck = { packSize, maxPackPrice: max, maxWithGstAllowance: withAllowance, gstAllowancePct: GST_ALLOWANCE_PCT, printedMrp: mrp > 0 ? mrp : null,
-        verdict: !(mrp > 0) ? null : mrp <= max ? 'within_ceiling' : mrp <= withAllowance ? 'within_allowance' : 'above_ceiling' };
+    out.superseded = Boolean(e.superseded);
+    out.supersededNote = e.supersededBy || null;
+    if (packSize > 0 && !e.superseded) {
+      const max = +(e.referencePrice * packSize).toFixed(2), at = (r) => +(max * (1 + r / 100)).toFixed(2);
+      out.packCheck = { packSize, ceilingExclGst: max, withGstExamples: GST_EXAMPLES.map((r) => ({ ratePct: r, price: at(r) })), printedMrp: mrp > 0 ? mrp : null,
+        verdict: !(mrp > 0) ? null : mrp <= max ? 'at_or_below_ceiling' : mrp <= at(Math.max(...GST_EXAMPLES)) ? 'cannot_tell_gst' : 'above_with_max_gst' };
     }
     return out;
   });

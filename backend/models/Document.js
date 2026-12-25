@@ -15,6 +15,8 @@ const documentSchema = new mongoose.Schema({
   },
   mimeType: { type: String, required: true },
   localPath: { type: String, default: null },
+  storagePublicId: { type: String, default: null },
+  storageResourceType: { type: String, default: null },
   fileUrl: { type: String, default: null },
   extractedText: { type: String, default: '' },
   extractedData: { type: Object, default: null },

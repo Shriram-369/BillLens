@@ -1,4 +1,5 @@
 const fs = require('fs');
+const { getLocalPath } = require('../services/storageService');
 const path = require('path');
 const { v4: uuidv4 } = require('uuid');
 const mongoose = require('mongoose');
@@ -165,9 +166,11 @@ exports.uploadDocuments = async (req, res, next) => {
       const filesForField = uploadedFiles[field] || [];
       for (const file of filesForField) {
         let cloudUrl = null;
+        let remote = null;
         if (isCloudinaryConfigured()) {
           try {
-            cloudUrl = await uploadPrivateToCloudinary(file.path, session.sessionId);
+            remote = await uploadPrivateToCloudinary(file.path, session.sessionId);
+            cloudUrl = remote ? remote.url : null;
           } catch (cloudErr) {
             console.warn(`[CLOUDINARY FALLBACK] ${cloudErr.message}`);
           }
@@ -180,6 +183,8 @@ exports.uploadDocuments = async (req, res, next) => {
           mimeType: file.mimetype,
           localPath: file.path,
           fileUrl: cloudUrl,
+          storagePublicId: remote ? remote.publicId : null,
+          storageResourceType: remote ? remote.resourceType : null,
           extractionStatus: 'pending',
         });
         createdDocs.push(docRecord);
@@ -235,7 +240,7 @@ exports.extractAuditData = async (req, res, next) => {
         docRecord.extractionStatus = 'processing';
         await docRecord.save();
 
-        const ocrResult = await extractTextFromFile(docRecord.localPath, docRecord.mimeType);
+        const ocrResult = await extractTextFromFile(await getLocalPath(docRecord), docRecord.mimeType);
         docRecord.ocrLines = ocrResult.lines || [];
         docRecord.extractedText = ocrResult.text;
         docRecord.ocrConfidence = ocrResult.confidence;

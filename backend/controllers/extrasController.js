@@ -5,6 +5,7 @@ const AuditSession = require('../models/AuditSession');
 const AuditFinding = require('../models/AuditFinding');
 const BillItem = require('../models/BillItem');
 const Document = require('../models/Document');
+const { getLocalPath, removeAll } = require('../services/storageService');
 const { locate } = require('../services/evidenceService');
 const { answerQuestion } = require('../services/geminiService');
 
@@ -24,16 +25,19 @@ exports.getEvidence = wrap(async (req, res, session) => {
 
 exports.getDocumentFile = wrap(async (req, res, session) => {
   const doc = mongoose.Types.ObjectId.isValid(req.params.docId) && (await Document.findOne({ _id: req.params.docId, auditSessionId: session._id }));
-  if (!doc || !doc.localPath || !fs.existsSync(doc.localPath)) return res.status(404).json({ success: false, error: 'File not available.' });
-  res.type(doc.mimeType).set('Cache-Control', 'private, max-age=300').sendFile(path.resolve(doc.localPath));
+  if (!doc) return res.status(404).json({ success: false, error: 'File not available.' });
+  let file;
+  try { file = await getLocalPath(doc); } catch { return res.status(404).json({ success: false, error: 'File not available.' }); }
+  res.type(doc.mimeType).set('Cache-Control', 'private, max-age=300').sendFile(path.resolve(file));
 });
 
 exports.deleteAudit = wrap(async (req, res, session) => {
   const docs = await Document.find({ auditSessionId: session._id });
-  docs.forEach((d) => d.localPath && fs.unlink(d.localPath, () => {}));
+  const results = await Promise.all(docs.map(removeAll));
+  const remoteFailures = results.filter((r) => !r.ok).length;
   await Promise.all([AuditFinding.deleteMany({ auditSessionId: session._id }), BillItem.deleteMany({ auditSessionId: session._id }), Document.deleteMany({ auditSessionId: session._id })]);
   await session.deleteOne();
-  res.json({ success: true });
+  res.json({ success: true, remoteFilesNotDeleted: remoteFailures });
 });
 
 exports.ask = wrap(async (req, res, session) => {
