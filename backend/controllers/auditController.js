@@ -1,4 +1,8 @@
 const fs = require('fs');
+const crypto = require('crypto');
+const { itemReasons, medicineReasons, blocking, n } = require('../services/validation');
+const { attachSources } = require('../services/evidence');
+const { aiAllowed, documentAiEnabled } = require('../services/privacy');
 const { classify } = require('../services/classificationService');
 const { getLocalPath } = require('../services/storageService');
 const path = require('path');
@@ -50,6 +54,7 @@ exports.healthCheck = (req, res) => {
     services: {
       mongodb: mongoose.connection.readyState === 1 ? 'connected' : 'not_configured_or_disconnected',
       gemini: isGeminiConfigured() ? 'configured' : 'missing_api_key_fallback_active',
+      documentAi: documentAiEnabled(),
       cloudinary: isCloudinaryConfigured() ? 'configured' : 'local_temp_fallback_active',
     },
     notice: 'BillLens Hackathon Prototype — Demo mode without production authentication.',
@@ -63,6 +68,7 @@ exports.createAuditSession = async (req, res, next) => {
       sessionId: uuidv4(),
       status: 'created',
       owner: req.user._id,
+      aiConsent: req.body?.aiConsent === true,
     });
     res.status(201).json({ success: true, data: session });
   } catch (err) {
@@ -185,6 +191,7 @@ exports.uploadDocuments = async (req, res, next) => {
           classification: field === 'files' ? null : { type: field, confidence: 1, reasons: ['chosen by user'], source: 'user' },
           typeLocked: field !== 'files',
           mimeType: file.mimetype,
+          sha256: crypto.createHash('sha256').update(fs.readFileSync(file.path)).digest('hex'),
           localPath: file.path,
           fileUrl: cloudUrl,
           storagePublicId: remote ? remote.publicId : null,
@@ -235,36 +242,47 @@ exports.extractAuditData = async (req, res, next) => {
       });
     }
 
+    const allowAI = aiAllowed(session);
     const warnings = [];
+    if (session.aiConsent && !documentAiEnabled()) warnings.push('AI reading is switched off on this server, so only local reading was used.');
     const billDocs = [];
-    let dischargeTextCombined = '';
+    const medicines = [];
+    let clinicalText = '';
+    const clinicalPages = [];
 
     for (const docRecord of documents) {
       try {
         docRecord.extractionStatus = 'processing';
         await docRecord.save();
 
-        const ocrResult = await extractTextFromFile(await getLocalPath(docRecord), docRecord.mimeType);
-        docRecord.ocrLines = ocrResult.lines || [];
-        docRecord.extractedText = ocrResult.text;
-        docRecord.ocrConfidence = ocrResult.confidence;
+        const result = await extractTextFromFile(await getLocalPath(docRecord), docRecord.mimeType, { allowAI });
+        docRecord.ocrLines = result.lines;
+        docRecord.extractedText = result.text;
+        docRecord.ocrConfidence = result.confidence;
+        docRecord.pages = result.pages.map((p) => ({ page: p.page, method: p.method, confidence: p.confidence }));
         if (!docRecord.typeLocked) {
-          const c = classify(ocrResult.text, docRecord.originalName);
+          const c = classify(result.text, docRecord.originalName);
           docRecord.documentType = c.type;
           docRecord.classification = { ...c, source: 'auto' };
           if (c.confidence < 0.4) warnings.push(`${docRecord.originalName}: could not tell what kind of document this is. Please check its type.`);
         }
         docRecord.extractionStatus = 'completed';
         await docRecord.save();
-
-        if (ocrResult.warning) warnings.push(`${docRecord.originalName}: ${ocrResult.warning}`);
+        warnings.push(...result.warnings.map((w) => `${docRecord.originalName}: ${w}`));
 
         if (['hospital_bill', 'pharmacy_bill', 'medical_estimate'].includes(docRecord.documentType)) {
-          billDocs.push({ doc: docRecord, text: ocrResult.text });
-        } else if (['discharge_summary', 'prescription', 'diagnostic_report'].includes(docRecord.documentType)) {
-          dischargeTextCombined += `\n--- ${docRecord.originalName} ---\n${ocrResult.text}\n`;
+          billDocs.push({ doc: docRecord, pages: result.pages });
+        } else {
+          for (const page of result.pages) {
+            for (const m of page.ai?.medicines || []) {
+              medicines.push({ ...m, sourceDocumentId: docRecord._id, page: page.page, confirmed: false, reviewReasons: medicineReasons(m) });
+            }
+          }
+          if (['discharge_summary', 'prescription', 'diagnostic_report'].includes(docRecord.documentType)) {
+            clinicalText += `\n--- ${docRecord.originalName} ---\n${result.text}\n`;
+            clinicalPages.push(...result.pages.map((p) => ({ documentId: docRecord._id, page: p.page, text: p.text })));
+          }
         }
-
         // Files are kept (private) until the audit is deleted or the retention period ends.
       } catch (ocrErr) {
         docRecord.extractionStatus = 'failed';
@@ -274,49 +292,67 @@ exports.extractAuditData = async (req, res, next) => {
     }
 
     await BillItem.deleteMany({ auditSessionId: session._id });
-    // Each bill document is extracted on its own. Header fields and the total come from the primary
-    // document (hospital bill first); every item remembers which document it came from.
+    await AuditFinding.deleteMany({ auditSessionId: session._id });
+    // Each bill document is extracted page by page. Header fields and the total come from the primary
+    // document (hospital bill first); every item remembers its document and page.
     const rank = { hospital_bill: 0, pharmacy_bill: 1, medical_estimate: 2 };
     billDocs.sort((x, y) => rank[x.doc.documentType] - rank[y.doc.documentType]);
     const categories = ['procedure', 'medicine', 'diagnostic', 'consumable', 'room_charge', 'consultation', 'other'];
     let primaryDone = false;
-    for (const { doc, text } of billDocs) {
-      if (!text.trim()) continue;
-      const billResult = await extractStructuredBill(text);
-      warnings.push(...billResult.warnings.map((w) => `${doc.originalName}: ${w}`));
-      const structured = billResult.data;
-      doc.extractedData = { hospitalName: structured.hospitalName || null, billNumber: structured.billNumber || null, billDate: structured.billDate || null, totalAmount: Number(structured.totalAmount) || null, itemCount: (structured.items || []).length };
+    Object.assign(session, { hospitalName: null, patientName: null, billNumber: null, billDate: null, totalAmount: 0 });
+    for (const { doc, pages } of billDocs) {
+      const header = { hospitalName: null, patientName: null, billNumber: null, billDate: null, totalAmount: null };
+      const rows = [];
+      for (const page of pages) {
+        if (!page.ai && !page.text.trim()) continue;
+        let structured = page.ai && { ...page.ai.header, items: page.ai.items };
+        if (!structured) {
+          const billResult = await extractStructuredBill(page.text, { allowAI });
+          warnings.push(...billResult.warnings.map((w) => `${doc.originalName}: ${w}`));
+          structured = billResult.data;
+        }
+        for (const k of ['hospitalName', 'patientName', 'billNumber', 'billDate']) header[k] = header[k] || structured[k] || null;
+        header.totalAmount = n(structured.totalAmount) ?? header.totalAmount; // grand total is normally on the last page
+        for (const item of structured.items || []) {
+          const read = {
+            itemName: String(item.itemName || '').trim() || 'Unnamed Item',
+            category: categories.includes(item.category) ? item.category : 'other',
+            quantity: n(item.quantity), unitPrice: n(item.unitPrice), totalPrice: n(item.totalPrice),
+            sourceText: item.sourceText || null, serviceDate: item.serviceDate || null,
+          };
+          const extracted = { ...read, method: page.method, confidence: typeof item.confidence === 'number' ? item.confidence : 0.7, handwritten: item.handwritten === true, uncertain: item.uncertain === true };
+          const reviewReasons = itemReasons({ ...read, extracted });
+          rows.push({
+            ...read, extracted, reviewReasons, needsReview: reviewReasons.length > 0, confirmed: false,
+            auditSessionId: session._id, sourceDocumentId: doc._id, sourceDocumentType: doc.documentType,
+            normalizedName: normalizeText(read.itemName) || 'unnamed', pageNumber: page.page, confidence: extracted.confidence,
+          });
+        }
+      }
+      doc.extractedData = { ...header, patientName: undefined, itemCount: rows.length };
       await doc.save();
-      if (!primaryDone) {
-        session.hospitalName = structured.hospitalName || session.hospitalName;
-        session.patientName = structured.patientName || session.patientName;
-        session.billNumber = structured.billNumber || session.billNumber;
-        session.billDate = structured.billDate || session.billDate;
-        session.totalAmount = Number(structured.totalAmount) || 0;
+      if (!primaryDone && (rows.length || header.totalAmount)) {
+        Object.assign(session, { ...header, totalAmount: header.totalAmount || 0 });
         primaryDone = true;
       }
-      const rows = (structured.items || []).map((item) => ({
-        auditSessionId: session._id,
-        sourceDocumentId: doc._id,
-        sourceDocumentType: doc.documentType,
-        itemName: item.itemName || 'Unnamed Item',
-        normalizedName: normalizeText(item.itemName || 'Unnamed Item'),
-        category: categories.includes(item.category) ? item.category : 'other',
-        quantity: Number(item.quantity) || 1,
-        unitPrice: Number(item.unitPrice) || 0,
-        totalPrice: Number(item.totalPrice) || 0,
-        serviceDate: item.serviceDate || null,
-        pageNumber: Number(item.pageNumber) || 1,
-        confidence: typeof item.confidence === 'number' ? item.confidence : 0.7,
-      }));
       if (rows.length) await BillItem.insertMany(rows);
     }
 
-    if (dischargeTextCombined.trim()) {
-      const dsResult = await extractStructuredDischargeSummary(dischargeTextCombined);
+    session.dischargeSummary = { procedures: [], diagnoses: [], medicines: [], tests: [], otherRelevantInformation: [] };
+    if (clinicalText.trim()) {
+      const dsResult = await extractStructuredDischargeSummary(clinicalText, { allowAI });
       warnings.push(...dsResult.warnings);
-      session.dischargeSummary = dsResult.data;
+      // No medicine name reaches the audit until a person has confirmed it, however it was read.
+      const seen = new Set(medicines.map((m) => normalizeText([m.name, m.strength].filter(Boolean).join(' '))));
+      for (const name of dsResult.data.medicines || []) {
+        if (!name || seen.has(normalizeText(name))) continue;
+        const from = clinicalPages.find((p) => p.text.toLowerCase().includes(String(name).toLowerCase())) || clinicalPages[0];
+        const m = { asWritten: name, name, handwritten: false, uncertain: false, alternatives: [], sourceDocumentId: from?.documentId, page: from?.page || 1 };
+        medicines.push({ ...m, confirmed: false, reviewReasons: medicineReasons(m) });
+      }
+      session.dischargeSummary = { ...dsResult.data, medicines: [] };
     }
+    session.medicines = medicines;
 
     session.extractionWarnings = warnings;
     session.status = 'extracted';
@@ -342,7 +378,7 @@ exports.getExtractedData = async (req, res, next) => {
     }
     const items = await BillItem.find({ auditSessionId: session._id });
     const documents = await Document.find({ auditSessionId: session._id }).select(
-      'originalName documentType extractionStatus ocrConfidence extractedText'
+      'originalName documentType mimeType extractionStatus ocrConfidence extractedText pages'
     );
     res.json({ success: true, data: { session, items, documents } });
   } catch (err) {
@@ -359,7 +395,7 @@ exports.updateExtractedData = async (req, res, next) => {
     }
 
     const {
-      hospitalName, patientName, billNumber, billDate, totalAmount, items, dischargeSummary,
+      hospitalName, patientName, billNumber, billDate, totalAmount, items, dischargeSummary, medicines,
     } = req.body;
 
     if (hospitalName !== undefined) session.hospitalName = hospitalName;
@@ -369,32 +405,48 @@ exports.updateExtractedData = async (req, res, next) => {
     if (totalAmount !== undefined) session.totalAmount = Number(totalAmount) || 0;
     if (dischargeSummary) session.dischargeSummary = dischargeSummary;
 
-    if (Array.isArray(items)) {
-      await BillItem.deleteMany({ auditSessionId: session._id });
-      const formattedItems = items
-        .filter((i) => i.itemName && i.itemName.trim())
-        .map((i) => ({
-          auditSessionId: session._id,
-          itemName: i.itemName.trim(),
-          normalizedName: normalizeText(i.itemName),
-          category: i.category || 'other',
-          quantity: Number(i.quantity) || 1,
-          unitPrice: Number(i.unitPrice) || 0,
-          totalPrice: Number(i.totalPrice) || 0,
-          serviceDate: i.serviceDate || null,
-          pageNumber: Number(i.pageNumber) || 1,
-          confidence: 1.0,
-        }));
-      if (formattedItems.length > 0) {
-        await BillItem.insertMany(formattedItems);
-      }
+    if (Array.isArray(medicines)) {
+      const sent = new Map(medicines.map((m) => [String(m._id), m]));
+      // Only medicines that were read can be edited or removed; provenance stays server-side.
+      session.medicines = session.medicines.filter((m) => sent.has(String(m._id))).map((m) => {
+        const edit = sent.get(String(m._id));
+        if (edit.name !== undefined) m.name = String(edit.name || '').slice(0, 120) || null;
+        if (edit.strength !== undefined) m.strength = String(edit.strength || '').slice(0, 60) || null;
+        m.confirmed = edit.confirmed === true && Boolean(m.name);
+        return m;
+      });
     }
 
-    session.status = 'reviewed';
-    await session.save();
+    if (Array.isArray(items)) {
+      const existing = new Map((await BillItem.find({ auditSessionId: session._id }).lean()).map((i) => [String(i._id), i]));
+      const categories = ['procedure', 'medicine', 'diagnostic', 'consumable', 'room_charge', 'consultation', 'other'];
+      const formattedItems = items.filter((i) => i && (String(i.itemName || '').trim() || existing.has(String(i._id)))).map((i) => {
+        const old = existing.get(String(i._id));
+        const row = {
+          ...(old || { extracted: null, sourceDocumentId: null, sourceText: null, pageNumber: 1, confidence: 1 }),
+          auditSessionId: session._id,
+          itemName: String(i.itemName || '').trim() || 'Unnamed Item',
+          category: categories.includes(i.category) ? i.category : 'other',
+          quantity: n(i.quantity), unitPrice: n(i.unitPrice), totalPrice: n(i.totalPrice),
+          serviceDate: i.serviceDate || null,
+        };
+        row.normalizedName = normalizeText(row.itemName) || 'unnamed';
+        row.reviewReasons = itemReasons(row);
+        row.needsReview = row.reviewReasons.length > 0;
+        row.confirmed = i.confirmed === true;
+        return row;
+      });
+      await BillItem.deleteMany({ auditSessionId: session._id });
+      if (formattedItems.length > 0) await BillItem.insertMany(formattedItems);
+    }
 
     const updatedItems = await BillItem.find({ auditSessionId: session._id });
-    res.json({ success: true, data: { session, items: updatedItems } });
+    const pending = blocking(updatedItems, session.medicines);
+    session.status = pending.length ? 'extracted' : 'reviewed';
+    await AuditFinding.deleteMany({ auditSessionId: session._id }); // old results no longer match the data
+    await session.save();
+
+    res.json({ success: true, data: { session, items: updatedItems, pending } });
   } catch (err) {
     next(err);
   }
@@ -416,7 +468,22 @@ exports.analyzeAudit = async (req, res, next) => {
       });
     }
 
-    const rawFindings = runDeterministicAudit(session, items);
+    const pending = blocking(items, session.medicines);
+    if (!['reviewed', 'analyzed'].includes(session.status) || pending.length) {
+      return res.status(409).json({
+        success: false,
+        error: pending.length ? `Confirm or correct ${pending.length} flagged ${pending.length === 1 ? 'entry' : 'entries'} before running the audit.` : 'Review and save the extracted data before running the audit.',
+        pending,
+      });
+    }
+
+    const confirmedMedicines = session.medicines.filter((m) => m.confirmed).map((m) => [m.name, m.strength].filter(Boolean).join(' '));
+    const summary = session.dischargeSummary?.toObject?.() || session.dischargeSummary || {};
+    const documents = await Document.find({ auditSessionId: session._id }).select('originalName');
+    const rawFindings = attachSources(
+      runDeterministicAudit({ ...session.toObject(), dischargeSummary: { ...summary, medicines: [...(summary.medicines || []), ...confirmedMedicines] } }, items),
+      items, documents,
+    );
 
     await AuditFinding.deleteMany({ auditSessionId: session._id });
     const savedFindings = await AuditFinding.insertMany(
@@ -482,11 +549,11 @@ exports.generateExplanations = async (req, res, next) => {
       return res.json({ success: true, data: [], usedFallback: true });
     }
 
-    if (!isGeminiConfigured()) {
+    if (!aiAllowed(session)) {
       return res.json({
         success: true,
         usedFallback: true,
-        warning: 'GEMINI_API_KEY not configured. Showing deterministic fallback explanations.',
+        warning: 'AI is not enabled for this audit. Showing standard explanations.',
         data: findings,
       });
     }
@@ -570,7 +637,7 @@ exports.generateDisputeLetter = async (req, res, next) => {
       'Contact Phone / Email: [Your Contact Details]',
     ].join('\n');
 
-    if (!isGeminiConfigured()) {
+    if (!aiAllowed(session)) {
       return res.json({ success: true, usedFallback: true, data: { letter: fallbackLetter } });
     }
 

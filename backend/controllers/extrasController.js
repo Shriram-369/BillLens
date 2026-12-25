@@ -8,6 +8,7 @@ const Document = require('../models/Document');
 const { getLocalPath, removeAll } = require('../services/storageService');
 const { locate } = require('../services/evidenceService');
 const { answerQuestion } = require('../services/geminiService');
+const { aiAllowed } = require('../services/privacy');
 
 const own = (req) => {
   const id = req.params.id;
@@ -64,6 +65,7 @@ exports.setDocumentType = wrap(async (req, res, session) => {
 exports.ask = wrap(async (req, res, session) => {
   const question = String(req.body?.question || '').trim().slice(0, 500);
   if (!question) return res.status(400).json({ success: false, error: 'Enter a question.' });
+  if (!aiAllowed(session)) return res.status(503).json({ success: false, error: 'Ask BillLens needs AI, which is not enabled for this audit.' });
   const [items, findings] = await Promise.all([BillItem.find({ auditSessionId: session._id }).limit(100).lean(), AuditFinding.find({ auditSessionId: session._id }).lean()]);
   const context = JSON.stringify({
     bill: { hospital: session.hospitalName, billNumber: session.billNumber, total: session.totalAmount },

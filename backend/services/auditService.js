@@ -5,12 +5,14 @@ const { tokenOverlapScore } = require('../utils/normalize');
 const checkArithmeticMismatches = (billItems, declaredTotal) => {
   const findings = [];
   let sumOfItems = 0;
+  const primary = billItems.find((i) => i.sourceDocumentId)?.sourceDocumentId;
 
   for (const item of billItems) {
     const qty = Number(item.quantity) || 1;
     const unit = Number(item.unitPrice) || 0;
     const total = Number(item.totalPrice) || 0;
-    sumOfItems += total;
+    // Items are stored primary document first; other documents have their own totals.
+    if (!item.sourceDocumentId || String(item.sourceDocumentId) === String(primary)) sumOfItems += total;
 
     const expected = Number((qty * unit).toFixed(2));
     if (unit > 0 && Math.abs(expected - total) > 1) {

@@ -24,6 +24,7 @@ const auditFindingSchema = new mongoose.Schema({
   findingCategoryLabel: { type: String, default: '' },
   description: { type: String, required: true },
   evidence: [{ type: String }],
+  sources: [{ _id: false, documentId: mongoose.Schema.Types.ObjectId, documentName: String, page: Number, text: String }],
   riskLevel: {
     type: String,
     enum: ['low', 'medium', 'high'],

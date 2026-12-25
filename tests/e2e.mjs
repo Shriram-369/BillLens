@@ -6,13 +6,23 @@ const user = async () => {
   const cookie = r.headers.get('set-cookie').split(';')[0];
   return (p, o = {}) => fetch(API + p, { ...o, headers: { cookie, ...o.headers } });
 };
+// Extraction must be reviewed and saved before the audit will run.
+const confirmAll = async (who, sid) => {
+  const d = (await (await who(`/audits/${sid}/extracted-data`)).json()).data;
+  const r = await who(`/audits/${sid}/extracted-data`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items: d.items.map((i) => ({ ...i, confirmed: true })), medicines: d.session.medicines.map((m) => ({ ...m, confirmed: true })) }) });
+  assert.equal(r.status, 200);
+  return (await r.json()).data;
+};
 const a = await user(), b = await user();
 assert.equal((await fetch(`${API}/audits`)).status, 401);
 const { data } = await (await a('/audits/demo', { method: 'POST' })).json();
 const id = data._id;
 assert.equal((await a(`/audits/${id}/extract`, { method: 'POST' })).status, 200);
+assert.equal((await a(`/audits/${id}/analyze`, { method: 'POST' })).status, 409, 'unreviewed data is not audited');
+assert.equal((await confirmAll(a, id)).pending.length, 0);
 const an = await (await a(`/audits/${id}/analyze`, { method: 'POST' })).json();
 assert.ok(an.success);
+assert.ok(an.data.findings.every((f) => f.sources.length && f.sources[0].page === 1 && f.sources[0].documentName), 'every finding has a document and page');
 const found = await (await a(`/audits/${id}/findings`)).json();
 
 assert.ok(JSON.stringify(found).includes('duplicate_charge'));
@@ -97,4 +107,52 @@ console.log('E2E passed');
   const again = (await (await A(`/audits/${id}`)).json()).data.documents.find((d) => d.originalName === 'scan_003.txt');
   assert.equal(again.documentType, 'prescription');
   console.log('unified upload passed');
+}
+{
+  const A = await user(), B = await user();
+  const sid = (await (await A('/audits', { method: 'POST' })).json()).data._id;
+  const fd = new FormData();
+  fd.append('hospital_bill', new Blob(['City Hospital Final Bill\nParacetamol 650mg Tablet 10 2 45\nTotal amount 45'], { type: 'text/plain' }), 'bill.txt');
+  assert.equal((await A(`/audits/${sid}/upload`, { method: 'POST', body: fd })).status, 201);
+  const ex = (await (await A(`/audits/${sid}/extract`, { method: 'POST' })).json()).data;
+  assert.equal(ex.items[0].needsReview, true);
+  const put = async (items) => (await (await A(`/audits/${sid}/extracted-data`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items }) })).json()).data;
+  const first = await put(ex.items);
+  assert.equal(first.pending.length, 1, 'arithmetic mismatch must be confirmed');
+  assert.equal((await A(`/audits/${sid}/analyze`, { method: 'POST' })).status, 409);
+  assert.equal(first.items[0].sourceDocumentId, ex.items[0].sourceDocumentId, 'provenance survives review');
+  assert.equal((await put(first.items.map((i) => ({ ...i, confirmed: true })))).pending.length, 0);
+  const res = (await (await A(`/audits/${sid}/analyze`, { method: 'POST' })).json()).data.findings;
+  assert.ok(res.some((f) => f.findingType === 'arithmetic_mismatch' && f.sources[0].text.includes('Paracetamol')));
+  console.log('review gate and evidence passed');
+
+  const found = (await (await A('/medicines/identify?q=Dolo%20650%20Tablet')).json()).data.candidates;
+  assert.ok(found.length, 'brand identified');
+  const key = found[0].key;
+  const save = await A('/medicines/quotes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key, pharmacy: 'Test Medical', channel: 'local', pin: '411001', packQty: 15, price: 12, inStock: true }) });
+  assert.equal(save.status, 201);
+  const qid = (await save.json()).data.id;
+  const url = `/medicines/compare?key=${encodeURIComponent(key)}&paid=60&packQty=15&pin=411001`;
+  const mine = (await (await A(url)).json()).data;
+  assert.equal(mine.nearby.quotes.length, 1);
+  assert.equal(mine.substitution.approved, false);
+  assert.equal((await (await B(url)).json()).data.nearby.quotes.length, 0, 'quotes are private');
+  assert.equal((await B(`/medicines/quotes/${qid}`, { method: 'DELETE' })).status, 404);
+  assert.equal((await A('/medicines/compare?key=%7B%24ne%3A1%7D')).status, 400);
+  console.log('comparison passed', JSON.stringify({ key, brands: mine.brands.total, jan: mine.janAushadhi.items.length }));
+}
+{
+  const A = await user();
+  const sid = (await (await A('/audits', { method: 'POST' })).json()).data._id;
+  const fd = new FormData();
+  fd.append('hospital_bill', new Blob(['City Hospital Final Bill\nCBC 1 400 400\nGrand total 400'], { type: 'text/plain' }), 'bill.txt');
+  fd.append('discharge_summary', new Blob(['Discharge Summary\nDiagnosis: fever\nMedicines prescribed:\n- Tab Paracetamol 650mg\nAdvice: rest'], { type: 'text/plain' }), 'discharge.txt');
+  assert.equal((await A(`/audits/${sid}/upload`, { method: 'POST', body: fd })).status, 201);
+  const { session, items } = (await (await A(`/audits/${sid}/extract`, { method: 'POST' })).json()).data;
+  assert.equal(session.totalAmount, 400);
+  assert.equal(session.dischargeSummary.medicines.length, 0, 'unconfirmed medicines are held back');
+  assert.ok(session.medicines.length > 0 && session.medicines.every((m) => !m.confirmed && m.sourceDocumentId));
+  await A(`/audits/${sid}/extracted-data`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items: items.map((i) => ({ ...i, confirmed: true })) }) });
+  assert.equal((await A(`/audits/${sid}/analyze`, { method: 'POST' })).status, 409);
+  console.log('medicine confirmation gate passed');
 }

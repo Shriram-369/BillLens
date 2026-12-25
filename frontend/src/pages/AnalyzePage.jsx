@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Sparkles, ArrowRight, AlertCircle } from 'lucide-react';
 import ProgressStepper from '../components/ProgressStepper';
@@ -13,6 +13,9 @@ export default function AnalyzePage() {
   const [uploadProgress, setUploadProgress] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [aiConsent, setAiConsent] = useState(false);
+  const [aiAvailable, setAiAvailable] = useState(false);
+  useEffect(() => { auditApi.health().then((r) => setAiAvailable(Boolean(r.data.services?.documentAi))).catch(() => {}); }, []);
 
   const handleAnalyze = async (e) => {
     e.preventDefault();
@@ -26,7 +29,7 @@ export default function AnalyzePage() {
     try {
       setLoading(true);
       setStatusMessage('Creating secure audit session...');
-      const sessionRes = await auditApi.createSession();
+      const sessionRes = await auditApi.createSession(aiConsent);
       const sessionId = sessionRes.data.data.sessionId;
 
       setStatusMessage('Uploading documents...');
@@ -115,6 +118,13 @@ export default function AnalyzePage() {
           files={files}
           onChange={setFiles}
         />
+
+        {aiAvailable ? (
+          <label className="flex gap-3 rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-700">
+            <input type="checkbox" className="mt-1" checked={aiConsent} onChange={(e) => setAiConsent(e.target.checked)} />
+            <span><b className="text-navy-900">Use Google Gemini to read scans, photos and handwriting.</b> Images of those pages are sent to Google as they are, including any names on them. Typed PDF text has identity lines removed first. Leave this unticked to keep everything on this server; scans are then read by basic OCR, which cannot read handwriting.</span>
+          </label>
+        ) : <p className="text-sm text-slate-600">AI reading is off on this server. Documents stay here; scans and photos are read with basic OCR.</p>}
 
         {loading && (
           <div className="rounded-xl border border-slate-200 bg-white p-4">

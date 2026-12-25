@@ -19,6 +19,8 @@ const documentSchema = new mongoose.Schema({
   storageResourceType: { type: String, default: null },
   fileUrl: { type: String, default: null },
   extractedText: { type: String, default: '' },
+  sha256: { type: String, default: null }, // lets anyone check the stored original is unchanged
+  pages: [{ _id: false, page: Number, method: String, confidence: Number }],
   classification: { type: Object, default: null },
   typeLocked: { type: Boolean, default: false },
   extractedData: { type: Object, default: null },

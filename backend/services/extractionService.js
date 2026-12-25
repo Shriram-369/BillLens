@@ -1,7 +1,6 @@
 const {
   structureHospitalBill,
   structureDischargeSummary,
-  isGeminiConfigured,
 } = require('./geminiService');
 
 const fallbackParseHospitalBill = (rawText) => {
@@ -21,8 +20,8 @@ const fallbackParseHospitalBill = (rawText) => {
   const patientName = extractField(/patient\s*name\s*[:\-]\s*(.+)/i);
   const billNumber = extractField(/bill\s*(?:no|number|id)\s*[:\-]\s*([^\s|]+)/i);
   const billDate = extractField(/bill\s*date\s*[:\-]\s*([^\s|]+)/i);
-  const totalMatch = extractField(/total\s*(?:bill\s*)?amount\s*[:\-]\s*(?:rs\.?|inr|₹)?\s*([\d,.]+)/i);
-  const totalAmount = totalMatch ? Number(totalMatch.replace(/,/g, '')) : 0;
+  const totalMatch = extractField(/(?:grand\s*total|total\s*(?:bill\s*)?amount)\s*[:\-]?\s*(?:rs\.?|inr|₹)?\s*(\d[\d,]*(?:\.\d{1,2})?)/i);
+  const totalAmount = totalMatch ? Number(totalMatch.replace(/,/g, '')) : null;
 
   const items = [];
   for (const line of lines) {
@@ -33,12 +32,18 @@ const fallbackParseHospitalBill = (rawText) => {
       items.push({
         itemName: pipeMatch[1].trim(),
         category: pipeMatch[2].trim().toLowerCase(),
-        quantity: Number(pipeMatch[3]) || 1,
-        unitPrice: Number(pipeMatch[4]) || 0,
-        totalPrice: Number(pipeMatch[5]) || 0,
-        pageNumber: 1,
+        quantity: Number(pipeMatch[3]),
+        unitPrice: Number(pipeMatch[4]),
+        totalPrice: Number(pipeMatch[5]),
+        sourceText: line,
         confidence: 0.75,
       });
+      continue;
+    }
+
+    const rowMatch = line.match(/^(?:\d+[.)]?\s+)?([a-zA-Z][a-zA-Z0-9 ().,+%\/-]{2,80}?)\s+(\d{1,4})\s+(?:rs\.?|inr|₹)?\s*([\d,]+(?:\.\d{1,2})?)\s+(?:rs\.?|inr|₹)?\s*([\d,]+(?:\.\d{1,2})?)$/i);
+    if (rowMatch && !/total|subtotal|tax|discount|amount/i.test(rowMatch[1])) {
+      items.push({ itemName: rowMatch[1].trim(), category: 'other', quantity: Number(rowMatch[2]), unitPrice: Number(rowMatch[3].replace(/,/g, '')), totalPrice: Number(rowMatch[4].replace(/,/g, '')), sourceText: line, confidence: 0.6 });
       continue;
     }
 
@@ -49,26 +54,17 @@ const fallbackParseHospitalBill = (rawText) => {
         items.push({
           itemName: genericMatch[1].trim(),
           category: 'other',
-          quantity: 1,
-          unitPrice: price,
+          quantity: null,
+          unitPrice: null,
           totalPrice: price,
-          pageNumber: 1,
+          sourceText: line,
           confidence: 0.5,
         });
       }
     }
   }
 
-  const computedTotal = items.reduce((sum, item) => sum + (item.totalPrice || 0), 0);
-
-  return {
-    hospitalName,
-    patientName,
-    billNumber,
-    billDate,
-    totalAmount: totalAmount || computedTotal,
-    items,
-  };
+  return { hospitalName, patientName, billNumber, billDate, totalAmount, items };
 };
 
 const fallbackParseDischargeSummary = (rawText) => {
@@ -98,53 +94,33 @@ const fallbackParseDischargeSummary = (rawText) => {
   return sections;
 };
 
-const extractStructuredBill = async (rawText) => {
+// One page at a time, so the page number is set by code and not guessed by a model.
+// Names and bill numbers are read locally; only redacted text goes to Gemini, and only when allowed.
+const extractStructuredBill = async (pageText, { allowAI = false } = {}) => {
   const warnings = [];
-  if (isGeminiConfigured()) {
+  const local = fallbackParseHospitalBill(pageText);
+  if (allowAI) {
     try {
-      const structured = await structureHospitalBill(rawText);
-      return { data: structured, usedFallback: false, warnings };
+      const ai = await structureHospitalBill(pageText);
+      if (ai.items.length || !local.items.length) return { data: { ...local, totalAmount: ai.totalAmount ?? local.totalAmount, items: ai.items }, usedFallback: false, warnings };
+      warnings.push('Gemini found no items on a page where the local parser did. Used the local parser; please review all items carefully.');
     } catch (err) {
-      warnings.push(
-        `Gemini structured extraction unavailable (${err.message}). Used deterministic fallback parser — please review all items carefully.`
-      );
+      warnings.push(`Gemini structured extraction unavailable (${err.message.slice(0, 120)}). Used the local parser; please review all items carefully.`);
     }
-  } else {
-    warnings.push(
-      'GEMINI_API_KEY not configured. Used deterministic fallback parser — please review all extracted fields.'
-    );
   }
-
-  return {
-    data: fallbackParseHospitalBill(rawText),
-    usedFallback: true,
-    warnings,
-  };
+  return { data: local, usedFallback: true, warnings };
 };
 
-const extractStructuredDischargeSummary = async (rawText) => {
+const extractStructuredDischargeSummary = async (rawText, { allowAI = false } = {}) => {
   const warnings = [];
-  if (isGeminiConfigured()) {
+  if (allowAI) {
     try {
-      const structured = await structureDischargeSummary(rawText);
-      return { data: structured, usedFallback: false, warnings };
+      return { data: await structureDischargeSummary(rawText), usedFallback: false, warnings };
     } catch (err) {
-      warnings.push(
-        `Gemini discharge summary extraction unavailable (${err.message}). Used fallback parser.`
-      );
+      warnings.push(`Gemini discharge summary extraction unavailable (${err.message.slice(0, 120)}). Used the local parser.`);
     }
-  } else {
-    warnings.push('GEMINI_API_KEY not configured. Used fallback discharge summary parser.');
   }
-
-  return {
-    data: fallbackParseDischargeSummary(rawText),
-    usedFallback: true,
-    warnings,
-  };
+  return { data: fallbackParseDischargeSummary(rawText), usedFallback: true, warnings };
 };
 
-module.exports = {
-  extractStructuredBill,
-  extractStructuredDischargeSummary,
-};
+module.exports = { extractStructuredBill, extractStructuredDischargeSummary, fallbackParseHospitalBill };

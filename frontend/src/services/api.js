@@ -11,7 +11,7 @@ const api = axios.create({
 
 export const auditApi = {
   health: () => api.get('/health'),
-  createSession: () => api.post('/audits'),
+  createSession: (aiConsent = false) => api.post('/audits', { aiConsent }),
   createDemoSession: () => api.post('/audits/demo'),
   getSession: (id) => api.get(`/audits/${id}`),
   uploadDocuments: (id, formData, onUploadProgress) =>
@@ -30,6 +30,10 @@ export const auditApi = {
   list: () => api.get('/audits'),
   suggestMedicines: (q) => api.get('/medicines/suggest', { params: { q } }),
   searchMedicines: (params) => api.get('/medicines/search', { params }),
+  identifyMedicine: (q) => api.get('/medicines/identify', { params: { q } }),
+  compareMedicine: (params) => api.get('/medicines/compare', { params }),
+  addQuote: (body) => api.post('/medicines/quotes', body),
+  deleteQuote: (id) => api.delete(`/medicines/quotes/${id}`),
   remove: (id) => api.delete(`/audits/${id}`),
   getEvidence: (id) => api.get(`/audits/${id}/evidence`),
   documentFileUrl: (id, docId) => `${API_URL}/audits/${id}/documents/${docId}/file`,

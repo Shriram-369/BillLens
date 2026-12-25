@@ -1,6 +1,6 @@
 import DocumentTypes from '../components/DocumentTypes';
 import React, { useEffect, useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, Link } from 'react-router-dom';
 import { Plus, Trash2, AlertTriangle, ArrowRight } from 'lucide-react';
 import ProgressStepper from '../components/ProgressStepper';
 import LoadingSpinner from '../components/LoadingSpinner';
@@ -33,6 +33,8 @@ export default function ReviewPage() {
     totalAmount: 0,
   });
   const [items, setItems] = useState([]);
+  const [medicines, setMedicines] = useState([]);
+  const [documents, setDocuments] = useState([]);
   const [dischargeSummary, setDischargeSummary] = useState({
     procedures: [],
     diagnoses: [],
@@ -45,7 +47,9 @@ export default function ReviewPage() {
     const fetchExtracted = async () => {
       try {
         const res = await auditApi.getExtractedData(id);
-        const { session, items: fetchedItems } = res.data.data;
+        const { session, items: fetchedItems, documents: docs } = res.data.data;
+        setMedicines(session.medicines || []);
+        setDocuments(docs || []);
         setMeta({
           hospitalName: session.hospitalName || '',
           patientName: session.patientName || '',
@@ -73,10 +77,19 @@ export default function ReviewPage() {
     fetchExtracted();
   }, [id]);
 
+  // Any edit removes the tick, so the new value is looked at before it is confirmed.
   const updateItem = (idx, field, value) => {
     setItems((prev) =>
-      prev.map((item, i) => (i === idx ? { ...item, [field]: value } : item))
+      prev.map((item, i) => (i === idx ? { ...item, [field]: value, confirmed: field === 'confirmed' ? value : false } : item))
     );
+  };
+  const updateMedicine = (idx, field, value) => setMedicines((prev) => prev.map((m, i) => (i === idx ? { ...m, [field]: value, confirmed: field === 'confirmed' ? value : false } : m)));
+  const num = (v) => (v === '' ? null : Number(v));
+  const pendingCount = items.filter((i) => (i.needsReview && !i.confirmed) || i.totalPrice === null || !String(i.itemName).trim()).length + medicines.filter((m) => !m.confirmed).length;
+  const sourceLink = (documentId, page) => {
+    const d = documents.find((x) => x._id === documentId);
+    if (!d) return <span>Entered by you</span>;
+    return <a className="font-semibold text-teal-700 underline" target="_blank" rel="noreferrer" href={`${auditApi.documentFileUrl(id, documentId)}${d.mimeType === 'application/pdf' ? `#page=${page}` : ''}`}>{d.originalName}, page {page}</a>;
   };
 
   const addItem = () => {
@@ -86,8 +99,8 @@ export default function ReviewPage() {
         itemName: '',
         category: 'other',
         quantity: 1,
-        unitPrice: 0,
-        totalPrice: 0,
+        unitPrice: null,
+        totalPrice: null,
         confidence: 1,
       },
     ]);
@@ -101,12 +114,21 @@ export default function ReviewPage() {
     setError('');
     try {
       setSubmitting(true);
-      await auditApi.updateExtractedData(id, {
+      const saved = (await auditApi.updateExtractedData(id, {
         ...meta,
         totalAmount: Number(meta.totalAmount) || 0,
         items,
+        medicines,
         dischargeSummary,
-      });
+      })).data.data;
+      if (saved.pending.length) {
+        // The server re-checks every value; show what it still needs.
+        setItems(saved.items);
+        setMedicines(saved.session.medicines || []);
+        setError(`${saved.pending.length} ${saved.pending.length === 1 ? 'entry still needs' : 'entries still need'} your confirmation (highlighted below).`);
+        window.scrollTo(0, 0);
+        return;
+      }
       await auditApi.analyzeAudit(id);
       await auditApi.generateExplanations(id);
       navigate(`/audit/${id}/results`);
@@ -203,9 +225,11 @@ export default function ReviewPage() {
             </thead>
             <tbody className="divide-y divide-slate-100">
               {items.map((item, idx) => (
-                <tr key={idx} className={item.confidence < 0.65 ? 'bg-amber-50/40' : ''}>
+                <React.Fragment key={item._id || `new-${idx}`}>
+                <tr className={item.needsReview && !item.confirmed ? 'bg-amber-50' : ''}>
                   <td className="px-2 py-2">
                     <input
+                      aria-label={`Item name, row ${idx + 1}`}
                       value={item.itemName}
                       onChange={(e) => updateItem(idx, 'itemName', e.target.value)}
                       className="w-full min-w-[180px] rounded border border-slate-300 px-2 py-1 text-sm"
@@ -227,24 +251,27 @@ export default function ReviewPage() {
                   <td className="px-2 py-2">
                     <input
                       type="number"
-                      value={item.quantity}
-                      onChange={(e) => updateItem(idx, 'quantity', Number(e.target.value))}
+                      aria-label={`Quantity, row ${idx + 1}`}
+                      value={item.quantity ?? ''}
+                      onChange={(e) => updateItem(idx, 'quantity', num(e.target.value))}
                       className="w-16 rounded border border-slate-300 px-2 py-1 text-sm"
                     />
                   </td>
                   <td className="px-2 py-2">
                     <input
                       type="number"
-                      value={item.unitPrice}
-                      onChange={(e) => updateItem(idx, 'unitPrice', Number(e.target.value))}
+                      aria-label={`Unit price, row ${idx + 1}`}
+                      value={item.unitPrice ?? ''}
+                      onChange={(e) => updateItem(idx, 'unitPrice', num(e.target.value))}
                       className="w-24 rounded border border-slate-300 px-2 py-1 text-sm"
                     />
                   </td>
                   <td className="px-2 py-2">
                     <input
                       type="number"
-                      value={item.totalPrice}
-                      onChange={(e) => updateItem(idx, 'totalPrice', Number(e.target.value))}
+                      aria-label={`Line total, row ${idx + 1}`}
+                      value={item.totalPrice ?? ''}
+                      onChange={(e) => updateItem(idx, 'totalPrice', num(e.target.value))}
                       className="w-24 rounded border border-slate-300 px-2 py-1 text-sm"
                     />
                   </td>
@@ -255,22 +282,58 @@ export default function ReviewPage() {
                     <button
                       type="button"
                       onClick={() => removeItem(idx)}
+                      aria-label={`Remove row ${idx + 1}`}
                       className="text-slate-400 hover:text-red-600"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
                   </td>
                 </tr>
+                <tr className={item.needsReview && !item.confirmed ? 'bg-amber-50' : ''}>
+                  <td colSpan={7} className="px-3 pb-3 text-xs text-slate-600">
+                    {sourceLink(item.sourceDocumentId, item.pageNumber)}{item.sourceText && <span> · read as “{item.sourceText}”</span>}
+                    {item.reviewReasons?.length > 0 && (
+                      <div className="mt-1">
+                        {item.reviewReasons.map((r) => <p key={r} className="text-amber-800">{r}</p>)}
+                        <label className="mt-1 inline-flex items-center gap-2 font-semibold text-slate-800"><input type="checkbox" checked={Boolean(item.confirmed)} onChange={(e) => updateItem(idx, 'confirmed', e.target.checked)} />I checked this against the document</label>
+                      </div>
+                    )}
+                  </td>
+                </tr>
+                </React.Fragment>
               ))}
             </tbody>
           </table>
         </div>
       </div>
 
-      <div className="flex justify-end">
+      {medicines.length > 0 && (
+        <div className="mb-6 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+          <h2 className="text-sm font-bold text-navy-900">Medicines read from prescriptions and notes ({medicines.length})</h2>
+          <p className="mt-1 text-xs text-slate-600">AI can misread or invent medicine names, especially in handwriting. Compare each one with the original. If you cannot read it, ask the doctor or pharmacist, or remove it.</p>
+          <ul className="mt-3 space-y-3">
+            {medicines.map((m, idx) => (
+              <li key={m._id} className={`rounded-lg border p-3 text-xs ${m.confirmed ? 'border-slate-200' : 'border-amber-300 bg-amber-50'}`}>
+                <div className="flex flex-wrap items-center gap-2">
+                  <input aria-label={`Medicine name ${idx + 1}`} placeholder="Medicine name" value={m.name || ''} onChange={(e) => updateMedicine(idx, 'name', e.target.value)} className="min-w-[200px] flex-1 rounded border border-slate-300 px-2 py-1 text-sm" />
+                  <input aria-label={`Strength ${idx + 1}`} placeholder="Strength" value={m.strength || ''} onChange={(e) => updateMedicine(idx, 'strength', e.target.value)} className="w-28 rounded border border-slate-300 px-2 py-1 text-sm" />
+                  <button type="button" onClick={() => setMedicines(medicines.filter((_, i) => i !== idx))} className="font-semibold text-slate-600 underline">Remove</button>
+                </div>
+                <p className="mt-1 text-slate-600">As written: “{m.asWritten}” · {sourceLink(m.sourceDocumentId, m.page)}</p>
+                {m.reviewReasons?.map((r) => <p key={r} className="text-amber-800">{r}</p>)}
+                <label className="mt-1 inline-flex items-center gap-2 font-semibold text-slate-800"><input type="checkbox" disabled={!m.name} checked={Boolean(m.confirmed)} onChange={(e) => updateMedicine(idx, 'confirmed', e.target.checked)} />I checked this against the document</label>
+                {m.confirmed && <Link className="ml-4 font-semibold text-teal-700 underline" target="_blank" to={`/medicines?q=${encodeURIComponent([m.name, m.strength, m.form].filter(Boolean).join(' '))}`}>Compare prices</Link>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center justify-end gap-3">
+        {pendingCount > 0 && <p role="status" className="text-sm font-medium text-amber-800">{pendingCount} still to check</p>}
         <button
           type="button"
-          disabled={submitting}
+          disabled={submitting || pendingCount > 0}
           onClick={handleSaveAndAudit}
           className="inline-flex items-center gap-2 rounded-xl bg-navy-900 px-6 py-3 text-sm font-semibold text-white hover:bg-navy-700 disabled:opacity-50"
         >

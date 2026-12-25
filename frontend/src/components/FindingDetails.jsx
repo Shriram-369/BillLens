@@ -4,6 +4,8 @@ import RiskBadge from './RiskBadge';
 import { formatINR } from '../utils/formatters';
 
 import EvidencePanel from './EvidencePanel';
+import { Link } from 'react-router-dom';
+import { auditApi } from '../services/api';
 
 const HOW = {
   duplicate_charge: ['Same item name, quantity and unit price appear more than once.', 'Whether each occurrence was a separate, real service.'],
@@ -83,6 +85,18 @@ export default function FindingDetails({ finding, onClose, auditId }) {
             <p className="mt-2 text-xs text-slate-500">
               <strong>Source:</strong> {finding.referenceSource}
             </p>
+            {finding.sources?.length > 0 && (
+              <ul className="mt-2 space-y-1 text-xs text-slate-600">
+                {finding.sources.map((s, i) => (
+                  <li key={i}>
+                    <strong>Found in:</strong>{' '}
+                    {s.documentId ? <a className="font-semibold text-teal-700 underline" target="_blank" rel="noreferrer" href={`${auditApi.documentFileUrl(auditId, s.documentId)}${/\.pdf$/i.test(s.documentName) ? `#page=${s.page}` : ''}`}>{s.documentName}, page {s.page}</a> : s.documentName}
+                    {s.text && <span> · “{s.text}”</span>}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {finding.category === 'medicine' && <Link to={`/medicines?q=${encodeURIComponent(finding.itemName)}`} className="mt-2 inline-block text-xs font-semibold text-teal-700 underline">Compare prices for this medicine</Link>}
           </div>
 
           <div className="rounded-xl border border-teal-200 bg-teal-50/60 p-4">

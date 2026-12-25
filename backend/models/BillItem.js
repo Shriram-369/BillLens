@@ -24,13 +24,18 @@ const billItemSchema = new mongoose.Schema({
     ],
     default: 'other',
   },
-  quantity: { type: Number, default: 1 },
-  unitPrice: { type: Number, default: 0 },
-  totalPrice: { type: Number, default: 0 },
+  quantity: { type: Number, default: null }, // null = not on the document; never invented
+  unitPrice: { type: Number, default: null },
+  totalPrice: { type: Number, default: null },
   serviceDate: { type: String, default: null },
   serviceCode: { type: String, default: null },
   pageNumber: { type: Number, default: 1 },
   confidence: { type: Number, default: 0.7 },
+  sourceText: { type: String, default: null },
+  extracted: { type: Object, default: null }, // what was read, kept unchanged for evidence
+  needsReview: { type: Boolean, default: false },
+  reviewReasons: [{ type: String }],
+  confirmed: { type: Boolean, default: false },
 });
 
 module.exports = mongoose.model('BillItem', billItemSchema);

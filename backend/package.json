@@ -8,10 +8,12 @@
     "dev": "nodemon server.js",
     "import:nppa": "node scripts/buildNppaJson.js",
     "import:medicines": "node scripts/importMedicines.js",
+    "fetch:brands": "sh scripts/fetchBrands.sh",
+    "import:quotes": "node scripts/importQuotes.js",
     "test": "node --test tests/*.test.js"
   },
   "dependencies": {
-    "@google/generative-ai": "^0.21.0",
+    "@google/genai": "^2.32.0",
     "bcryptjs": "^2.4.3",
     "cloudinary": "^2.5.1",
     "cookie-parser": "^1.4.7",
@@ -26,10 +28,15 @@
     "pdf-parse": "^1.1.1",
     "pdf-to-img": "^7.0.2",
     "pdfkit": "^0.15.0",
-    "tesseract.js": "^5.1.1",
     "uuid": "^10.0.0"
   },
   "devDependencies": {
     "nodemon": "^3.1.7"
+  },
+  "optionalDependencies": {
+    "tesseract.js": "^5.1.1"
+  },
+  "engines": {
+    "node": ">=22.13"
   }
 }

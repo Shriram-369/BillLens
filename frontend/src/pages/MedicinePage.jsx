@@ -1,88 +1,162 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { auditApi } from '../services/api';
 import MedicineSearch from '../components/MedicineSearch';
 
-const VERDICT = {
-  at_or_below_ceiling: ['At or below the official ceiling (excluding GST). Confirm the figure is current.', 'bg-slate-100 text-slate-800'],
-  cannot_tell_gst: ['Above the ceiling excluding GST. The ceiling excludes GST and this tool does not know the GST rate for the product, so it cannot tell whether the price is within the limit. Check the strip, ask the pharmacist, or look it up on Pharma Sahi Daam.', 'bg-amber-50 text-amber-800'],
-  above_with_max_gst: ['Higher than the official ceiling even with GST at 12% added. Worth verifying on Pharma Sahi Daam. The reference figure may be outdated.', 'bg-amber-50 text-amber-800'],
+const inr = (n) => (n == null ? '—' : `₹${Number(n).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`);
+const CEILING = {
+  at_or_below_ceiling: 'Your price per unit is at or below the NPPA ceiling.',
+  cannot_tell_gst: 'Your price is above the NPPA ceiling before GST. The ceiling excludes GST, so this may or may not be within the limit.',
+  above_with_max_gst: 'Your price is above the NPPA ceiling even with 12% added for GST. Check it on Pharma Sahi Daam.',
 };
-const SHORT = { at_or_below_ceiling: 'At or below ceiling', cannot_tell_gst: 'Above ceiling before GST', above_with_max_gst: 'Above ceiling even with 12% GST' };
-const unitText = (u) => (/^1\s+/.test(u) ? `per ${u.replace(/^1\s+/, '').toLowerCase()}` : u.replace(/^Each Pack \((.*)\)$/i, 'pack of $1').toLowerCase());
-const inr = (n) => `₹${Number(n).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+const card = 'rounded-2xl border border-slate-200 bg-white p-5 shadow-sm';
+const field = 'mt-1 w-full rounded-lg border border-slate-300 p-2';
+const link = 'font-semibold text-teal-700 underline';
+
+function Table({ head, rows }) {
+  return (
+    <div className="mt-3 overflow-x-auto">
+      <table className="w-full text-left text-sm">
+        <thead><tr className="border-b border-slate-200 text-xs uppercase text-slate-500">{head.map((h) => <th key={h} className="p-2">{h}</th>)}</tr></thead>
+        <tbody>{rows.map((r, i) => <tr key={i} className="border-b border-slate-200 last:border-0">{r.map((c, j) => <td key={j} className="p-2 align-top">{c}</td>)}</tr>)}</tbody>
+      </table>
+    </div>
+  );
+}
 
 export default function MedicinePage() {
+  const [params] = useSearchParams();
+  const [q, setQ] = useState(params.get('q') || '');
+  const [form, setForm] = useState({ paid: '', packQty: '', pin: '' });
+  const [candidates, setCandidates] = useState(null);
+  const [key, setKey] = useState('');
   const [res, setRes] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [showOld, setShowOld] = useState(false);
-  const [q, setQ] = useState('');
   const [quiet, setQuiet] = useState(0);
-  const [extra, setExtra] = useState({ packSize: '', mrp: '' });
-  const run = async (text) => {
-    setBusy(true); setError('');
-    try { setRes((await auditApi.searchMedicines({ q: text, packSize: extra.packSize || undefined, mrp: extra.mrp || undefined })).data.data); }
-    catch (err) { setError(err.response?.data?.error || 'Search failed. Is the server running?'); }
+  const [quote, setQuote] = useState({ pharmacy: '', channel: 'local', pin: '', packQty: '', price: '', inStock: '' });
+  const fail = (e) => setError(e.response?.data?.error || 'Request failed. Is the server running?');
+
+  const compare = async (k) => {
+    setKey(k); setBusy(true); setError('');
+    try { setRes((await auditApi.compareMedicine({ key: k, paid: form.paid || undefined, packQty: form.packQty || undefined, pin: form.pin || undefined })).data.data); } catch (e) { fail(e); }
     setBusy(false);
   };
-  const submit = (e) => { e.preventDefault(); setQuiet((n) => n + 1); run(q); };
-  const field = 'mt-1 w-full rounded-lg border border-slate-300 p-2';
-  const brands = res ? res.products.filter((p) => showOld || !p.discontinued) : [];
+  const find = async (text) => {
+    if (text.trim().length < 2) return;
+    setQuiet((n) => n + 1); setBusy(true); setError(''); setRes(null); setCandidates(null); setKey('');
+    try { setCandidates((await auditApi.identifyMedicine(text.trim())).data.data.candidates); } catch (e) { fail(e); }
+    setBusy(false);
+  };
+  useEffect(() => { if (params.get('q')) find(params.get('q')); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const saveQuote = async (e) => {
+    e.preventDefault(); setError('');
+    try {
+      await auditApi.addQuote({ key, ...quote, pin: quote.pin || undefined, inStock: quote.inStock === '' ? undefined : quote.inStock === 'yes' });
+      setQuote({ ...quote, pharmacy: '', price: '' });
+      compare(key);
+    } catch (err) { fail(err); }
+  };
+  const removeQuote = async (id) => { try { await auditApi.deleteQuote(id); compare(key); } catch (e) { fail(e); } };
+  const quoteRows = (list, withPlace) => list.map((x) => [
+    <span>{x.pharmacy}<span className="block text-xs text-slate-500">{x.source === 'feed' ? 'pharmacy feed' : 'recorded by you'}, {String(x.asOf).slice(0, 10)}</span></span>,
+    x.product, `${inr(x.price)} for ${x.packQty}`, inr(x.perUnit),
+    ...(withPlace ? [x.distanceKm == null ? '—' : `≈ ${x.distanceKm} km`, x.inStock == null ? 'not stated' : x.inStock ? 'in stock then' : 'out of stock then'] : []),
+    x.source === 'user' ? <button type="button" className="underline" onClick={() => removeQuote(x.id)}>Delete</button> : null,
+  ]);
+
   return (
     <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
       <h1 className="text-3xl text-navy-900">Medicine price check</h1>
-      <p className="mt-2 text-slate-600">Search a brand or a salt, for example "Dolo 650" or "paracetamol 650". Only the same composition, strength and form are compared.</p>
-      <form onSubmit={submit} className="mt-6 grid gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:grid-cols-4">
-        <div className="text-sm font-medium sm:col-span-2">Brand or salt, with strength
-          <MedicineSearch value={q} onChange={setQ} onPick={run} quietSignal={quiet} />
+      <p className="mt-2 text-slate-600">Am I paying more than necessary? Is there a cheaper equivalent? Where can I get it?</p>
+      <form onSubmit={(e) => { e.preventDefault(); find(q); }} className={`mt-6 grid gap-4 sm:grid-cols-4 ${card}`}>
+        <div className="text-sm font-medium sm:col-span-4">Brand name, or ingredients with strength and form
+          <MedicineSearch value={q} onChange={setQ} onPick={find} quietSignal={quiet} />
         </div>
-        <label className="text-sm font-medium">Units in your pack (optional)<input value={extra.packSize} onChange={(e) => setExtra({ ...extra, packSize: e.target.value })} type="number" min="1" max="1000" className={field} /></label>
-        <label className="text-sm font-medium">MRP on your strip, ₹ (optional)<input value={extra.mrp} onChange={(e) => setExtra({ ...extra, mrp: e.target.value })} type="number" min="0" step="0.01" className={field} /></label>
-        <button disabled={busy} className="rounded-full bg-navy-900 px-6 py-2.5 font-semibold text-white disabled:opacity-50 sm:col-span-4 sm:w-fit">{busy ? 'Searching…' : 'Check price'}</button>
+        <label className="text-sm font-medium">Price you paid, ₹ (optional)<input className={field} type="number" min="0" step="0.01" value={form.paid} onChange={(e) => setForm({ ...form, paid: e.target.value })} /></label>
+        <label className="text-sm font-medium">Tablets or capsules for that price<input className={field} type="number" min="1" max="1000" value={form.packQty} onChange={(e) => setForm({ ...form, packQty: e.target.value })} /></label>
+        <label className="text-sm font-medium">PIN code (optional)<input className={field} inputMode="numeric" maxLength="6" value={form.pin} onChange={(e) => setForm({ ...form, pin: e.target.value.replace(/\D/g, '') })} /></label>
+        <button disabled={busy} className="self-end rounded-full bg-navy-900 px-6 py-2.5 font-semibold text-white disabled:opacity-50">{busy ? 'Checking…' : 'Find'}</button>
       </form>
       {error && <p role="alert" className="mt-4 text-red-700">{error}</p>}
+
+      {candidates && (
+        <div className={`mt-6 ${card}`}>
+          <h2 className="text-lg text-navy-900">Which one is on your prescription or strip?</h2>
+          {!candidates.length && <p className="mt-2 text-sm">No exact composition could be identified, so nothing is compared. Type every ingredient with its strength and the form, for example “paracetamol 650mg tablet”. Comparison covers tablets and capsules only.</p>}
+          <div className="mt-3 flex flex-col gap-2">
+            {candidates.map((c) => (
+              <button key={c.key} type="button" aria-pressed={key === c.key} onClick={() => compare(c.key)} className={`rounded-xl border p-3 text-left text-sm ${key === c.key ? 'border-teal-600 bg-teal-50' : 'border-slate-200'}`}>
+                <b className="text-slate-900">{c.description}</b><span className="block text-xs text-slate-500">matched {c.matched} ({c.via})</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       {res && (
-        <>
-          <h2 className="mt-8 text-xl text-navy-900">Official ceiling price (NPPA 2026)</h2>
-          {!res.official.length && <p className="mt-3 rounded-xl border border-slate-200 bg-white p-4">No official ceiling found for that exact composition, strength and form. That does not mean there is no price limit. Check Pharma Sahi Daam below.</p>}
-          {res.correctedTo && <p className="mt-3 rounded-lg bg-slate-100 p-3 text-sm text-slate-700">Showing results for <b>{res.correctedTo}</b> (you typed "{res.correctedFrom}").</p>}
-          <ul className="mt-3 space-y-4">
-            {res.official.map((g) => (
-              <li key={`${g.drug}|${g.form}`} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                <div className="flex flex-wrap items-center gap-2"><h3 className="text-lg text-navy-900">{g.drug}, {g.form}</h3>
-                  <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-800">Not yet checked against the gazette</span></div>
-                <p className="mt-1 text-xs text-slate-500">{g.order}, in force from {g.inForce}. Ceiling prices exclude GST.</p>
-                {g.packs.length === 1 ? <p className="mt-2 text-2xl font-semibold text-slate-900">{inr(g.packs[0].ceiling)} <span className="text-base font-normal text-slate-600">{unitText(g.packs[0].unit)}</span></p> : (
-                  <table className="mt-3 w-full max-w-md text-left text-sm"><thead><tr className="text-xs uppercase text-slate-500"><th className="py-1 pr-4">Pack</th><th className="py-1">Ceiling</th></tr></thead>
-                    <tbody>{g.packs.map((r) => <tr key={r.no} className="border-t border-slate-200"><td className="py-1.5 pr-4">{unitText(r.unit).replace(/^./, (c) => c.toUpperCase())}</td><td className="py-1.5 font-semibold">{inr(r.ceiling)}{r.revised && <span className="ml-2 text-xs font-normal text-slate-500">revised: {r.revisingOrder}</span>}</td></tr>)}</tbody></table>)}
-                {g.packs.map((r) => r.packCheck && <div key={r.no} className="mt-3 text-sm text-slate-700"><p>Pack of {r.packCheck.packSize}: ceiling {inr(r.packCheck.ceilingExclGst)} excluding GST. With GST at {r.packCheck.withGstExamples.map((x) => `${x.ratePct}%: ${inr(x.price)}`).join(' or ')} (examples only; the rate depends on the product).</p>
-                  {r.packCheck.verdict && <><p className={`mt-2 rounded-lg p-3 font-medium ${VERDICT[r.packCheck.verdict][1]}`}>{VERDICT[r.packCheck.verdict][0]}</p><p className="mt-1 text-xs text-slate-500">Based on a figure not yet checked against the gazette.</p></>}</div>)}
-              </li>
-            ))}
-          </ul>
-          <div className="mt-10 flex flex-wrap items-center justify-between gap-2"><h2 className="text-xl text-navy-900">Brands with this composition</h2>
-            <label className="text-sm text-slate-600"><input type="checkbox" checked={showOld} onChange={(e) => setShowOld(e.target.checked)} className="mr-2" />Show discontinued</label></div>
-          {res.productStatus !== 'ok' && <p className="mt-3 rounded-xl border border-slate-200 bg-white p-4 text-sm">{res.productStatus === 'reimport_needed' ? 'The brand data needs re-importing for suggestions. Run: npm run import:medicines -- <csv>.' : res.productStatus === 'not_imported' ? 'The brand listing dataset has not been imported yet. Run the medicine import script.' : 'The database is unavailable, so brand listings cannot be shown.'}</p>}
-          {res.productStatus === 'ok' && !brands.length && <p className="mt-3 text-slate-600">No brand listings matched.</p>}
-          {brands.length > 0 && (
-            <div className="mt-3 overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
-              <table className="w-full text-left text-sm">
-                <thead><tr className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500"><th className="p-3">Brand</th><th className="p-3">Maker</th><th className="p-3">Pack</th><th className="p-3">Listed price</th><th className="p-3">Per unit</th><th className="p-3">Compared with ceiling</th></tr></thead>
-                <tbody>{brands.map((p) => (
-                  <tr key={p._id} className="border-b border-slate-200 last:border-0"><td className="p-3 font-medium text-slate-900">{p.name}{p.queried && <span className="ml-2 rounded-full bg-teal-50 px-2 py-0.5 text-xs font-semibold text-teal-800">your search</span>}{p.discontinued && <span className="ml-2 text-xs text-slate-500">(discontinued)</span>}</td><td className="p-3">{p.manufacturer}</td><td className="p-3">{p.packLabel}</td><td className="p-3">{inr(p.price)}</td><td className="p-3">{p.perUnit != null ? inr(p.perUnit) : '—'}</td>
-                    <td className="p-3">{p.vsCeiling ? (p.vsCeiling.suspectLow ? 'Unusually low, check the listing' : SHORT[p.vsCeiling.verdict]) : '—'}</td></tr>))}</tbody>
-              </table>
-            </div>
-          )}
-          <p className="mt-2 text-xs text-slate-500">Listed prices come from a supplied dataset of unknown date and are not official. Same composition does not mean a pharmacist or doctor would treat two brands as interchangeable for you.</p>
-          <h2 className="mt-10 text-lg text-navy-900">Data sources</h2>
-          <ul className="mt-3 grid gap-3 sm:grid-cols-2">
-            {res.sources.map((s) => (
-              <li key={s.name} className="rounded-xl border border-slate-200 bg-white p-4 text-sm"><p className="font-semibold text-slate-900">{s.name}{s.status === 'not_loaded' && <span className="ml-2 text-xs font-normal text-slate-500">(not available yet)</span>}</p><p className="mt-1 text-slate-600">{s.note}</p>{s.url && <a className="mt-1 inline-block font-semibold text-teal-700 underline" href={s.url} target="_blank" rel="noreferrer">Open official lookup</a>}</li>
-            ))}
-          </ul>
-          <p className="mt-6 text-sm text-slate-600">{res.disclaimer}</p>
-        </>
+        <div className="mt-6 space-y-6">
+          <div role="note" className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-800">
+            {res.substitution.notice}{res.substitution.narrowTherapeuticIndex && <b className="mt-1 block">Small differences between products can matter for this medicine. Do not change brand without your doctor.</b>}
+          </div>
+
+          <section className={card}>
+            <h2 className="text-xl text-navy-900">1. Am I paying more than necessary?</h2>
+            {res.payingMore.paidPerUnit == null ? <p className="mt-2 text-sm text-slate-600">Enter the price you paid and the number of units, then press the medicine again.</p> : (
+              <>
+                <p className="mt-2 text-sm">You paid {inr(res.payingMore.paidPerUnit)} per unit.{res.payingMore.lowestPerUnit != null && ` Lowest reference found: ${inr(res.payingMore.lowestPerUnit)} (${res.payingMore.lowestSource}).`}</p>
+                {res.payingMore.possibleSavingPerPack != null && <p className="mt-1 text-lg font-semibold text-slate-900">Up to {inr(res.payingMore.possibleSavingPerPack)} less for the same quantity.</p>}
+                {res.payingMore.vsCeiling && <p className="mt-1 text-sm">{CEILING[res.payingMore.vsCeiling]}</p>}
+              </>
+            )}
+            <p className="mt-1 text-xs text-slate-500">Typical (median) price among current brand listings: {inr(res.payingMore.typicalBrandPerUnit)} per unit.</p>
+          </section>
+
+          <section className={card}>
+            <h2 className="text-xl text-navy-900">2. Is there a cheaper equivalent?</h2>
+            <h3 className="mt-4 font-semibold text-navy-900">Jan Aushadhi (PMBI list of {res.janAushadhi.asOf})</h3>
+            {res.janAushadhi.items.length ? <Table head={['Product', 'Pack', 'MRP', 'Per unit']} rows={res.janAushadhi.items.map((j) => [j.name, j.packLabel, j.mrp == null ? 'price not yet set' : inr(j.mrp), inr(j.perUnit)])} /> : <p className="mt-2 text-sm text-slate-600">No matching product could be read from the PMBI list. Some PMBI entries cannot be matched automatically, so you can also ask at a Kendra.</p>}
+            <h3 className="mt-6 font-semibold text-navy-900">Brands with the same listed composition{res.brands.total > 0 && ` (${res.brands.total}, cheapest first)`}</h3>
+            {res.brands.status !== 'ok' && <p className="mt-2 text-sm text-slate-600">{res.brands.status === 'not_imported' ? 'The brand dataset is not imported. See the README.' : 'The database is unavailable.'}</p>}
+            {res.brands.items.length > 0 && <Table head={['Brand', 'Maker', 'Pack', 'Listed price', 'Per unit']} rows={res.brands.items.map((b) => [<span>{b.name}{b.compositionMayBeIncomplete && <span className="block text-xs text-amber-800">The dataset lists two ingredients at most: check the strip has no others.</span>}</span>, b.manufacturer, b.packLabel, inr(b.price), inr(b.perUnit)])} />}
+            <p className="mt-2 text-xs text-slate-500">Brand prices are old listing prices from a public dataset, not current or official. Check the MRP on the strip.</p>
+          </section>
+
+          <section className={card}>
+            <h2 className="text-xl text-navy-900">Government price reference</h2>
+            {!res.government.ceilings.length && !res.government.retailPrices.length && <p className="mt-2 text-sm text-slate-600">No entry matched in the loaded lists. That does not mean there is no price limit.</p>}
+            {res.government.ceilings.length > 0 && <Table head={['NPPA ceiling (excl. GST)', 'Price', 'Order']} rows={res.government.ceilings.map((c) => [c.name, `${inr(c.price)} / ${c.unit}`, `${c.order}, from ${c.inForce}`])} />}
+            {res.government.retailPrices.length > 0 && <Table head={['Notified retail price (excl. GST)', 'Applies to', 'Price', 'Order']} rows={res.government.retailPrices.map((r) => [r.composition, r.manufacturer, `${inr(r.price)} / ${r.unit}`, <a className={link} href={r.url} target="_blank" rel="noreferrer">{r.order}</a>])} />}
+            <p className="mt-2 text-xs text-slate-500">Copied from supplied or published lists and not yet verified against the gazette. A notified retail price applies only to the named maker. <a className={link} href="https://nppaipdms.gov.in/NPPA/PharmaSahiDaam/searchMedicine" target="_blank" rel="noreferrer">Check on Pharma Sahi Daam</a>.</p>
+          </section>
+
+          <section className={card}>
+            <h2 className="text-xl text-navy-900">3. Where can I get it for less?</h2>
+            <h3 className="mt-4 font-semibold text-navy-900">Online</h3>
+            {res.online.quotes.length > 0 && <Table head={['Pharmacy', 'Product', 'Price', 'Per unit', '']} rows={quoteRows(res.online.quotes)} />}
+            <p className="mt-2 text-sm text-slate-600">BillLens has no live online prices. Search these sites and compare the composition yourself: {res.online.links.map((l, i) => <span key={l.name}>{i > 0 && ' · '}<a className={link} href={l.url} target="_blank" rel="noreferrer">{l.name}</a></span>)}</p>
+            <h3 className="mt-6 font-semibold text-navy-900">Nearby</h3>
+            {!res.nearby ? <p className="mt-2 text-sm text-slate-600">Add your PIN code to see Jan Aushadhi Kendras and recorded local prices.</p> : (
+              <>
+                {res.nearby.quotes.length > 0 && <Table head={['Pharmacy', 'Product', 'Price', 'Per unit', 'Distance', 'Stock', '']} rows={quoteRows(res.nearby.quotes, true)} />}
+                {res.nearby.kendras.length ? <Table head={['Jan Aushadhi Kendra', 'PIN', 'Distance']} rows={res.nearby.kendras.map((k) => [`${k.address}, ${k.district}`, k.pin, `≈ ${k.distanceKm} km`])} /> : <p className="mt-2 text-sm text-slate-600">No Kendra found for this PIN code.</p>}
+                <p className="mt-2 text-xs text-slate-500">Kendra list of {res.nearby.asOf}. Distances are between PIN code centres. Stock is not known: ask the Kendra before going.</p>
+              </>
+            )}
+            <form onSubmit={saveQuote} className="mt-6 grid gap-3 rounded-xl bg-slate-50 p-4 text-sm sm:grid-cols-3">
+              <p className="font-semibold text-slate-900 sm:col-span-3">Got a price quote? Record it (only you can see it)</p>
+              <label>Pharmacy or site<input required className={field} value={quote.pharmacy} onChange={(e) => setQuote({ ...quote, pharmacy: e.target.value })} /></label>
+              <label>Where<select className={field} value={quote.channel} onChange={(e) => setQuote({ ...quote, channel: e.target.value })}><option value="local">Local shop</option><option value="online">Online</option></select></label>
+              <label>Shop PIN code<input className={field} maxLength="6" value={quote.pin} onChange={(e) => setQuote({ ...quote, pin: e.target.value.replace(/\D/g, '') })} /></label>
+              <label>Units in pack<input required className={field} type="number" min="1" value={quote.packQty} onChange={(e) => setQuote({ ...quote, packQty: e.target.value })} /></label>
+              <label>Price, ₹<input required className={field} type="number" min="0.01" step="0.01" value={quote.price} onChange={(e) => setQuote({ ...quote, price: e.target.value })} /></label>
+              <label>In stock?<select className={field} value={quote.inStock} onChange={(e) => setQuote({ ...quote, inStock: e.target.value })}><option value="">Not asked</option><option value="yes">Yes</option><option value="no">No</option></select></label>
+              <button className="w-fit rounded-full bg-navy-900 px-5 py-2 font-semibold text-white">Save quote</button>
+            </form>
+          </section>
+          <p className="text-sm text-slate-600">Information only, not medical advice.</p>
+        </div>
       )}
     </div>
   );

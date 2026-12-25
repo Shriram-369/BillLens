@@ -60,7 +60,7 @@ const correctWord = async (t) => {
 
 const UNIT_ONLY = new Set(['mg', 'mcg', 'g', 'gm', 'ml', 'iu']);
 const tokenRegexes = (q) => normalizeText(q).split(/\s+/).filter((t) => t && !UNIT_ONLY.has(t))
-  .map((t) => (/^\d/.test(t) ? new RegExp(`^${esc(t.replace(/gm$/, 'g'))}(?![\\d.])`) : new RegExp(`^${esc(t)}`)));
+  .map((t) => (/^\d/.test(t) ? new RegExp(`^${esc(t.replace(/gm$/, 'g'))}([^\\d.]|$)`) : new RegExp(`^${esc(t)}`)));
 
 // Brand names keep punctuation ("Relikast-LC", "30mg/40mg"); allow any separator, or none, between typed words.
 const flexName = (t) => new RegExp(`^${t.split(/\s+/).filter(Boolean).map(esc).join('[^a-z0-9]*')}`);
@@ -69,7 +69,7 @@ const findProducts = async (q) => {
   const ql = normalizeText(q), re = tokenRegexes(q);
   const [byName, byTokens] = await Promise.all([
     Product.find({ nameLower: flexName(ql) }).limit(80).lean(),
-    re.length ? Product.find({ tokens: { $all: re } }).limit(150).lean() : [],
+    re.length ? Product.find({ $and: re.map((r) => ({ tokens: r })) }).limit(150).lean() : [],
   ]);
   return { found: [...new Map([...byName, ...byTokens].map((x) => [String(x._id), x])).values()], base: byName.find((x) => squash(x.nameLower) === squash(ql)) || byName[0] || null, ql };
 };
@@ -83,8 +83,9 @@ const run = async (q, { packSize, mrp }) => {
   else {
     let { found, base, ql } = await findProducts(q);
     if (base) { // brand query: also list every brand with the same composition
-      const same = await Product.find({ compKey: base.compKey }).limit(150).lean();
-      found = [...new Map([...found, ...same].map((x) => [String(x._id), x])).values()];
+      // Same strength is not enough: release type and form must match too (e.g. SR is not plain).
+      const same = base.cmpKey ? await Product.find({ cmpKey: base.cmpKey }).limit(150).lean() : [];
+      found = base.cmpKey ? [...new Map([base, ...same].map((x) => [String(x._id), x])).values()] : [base];
     }
     const byPrice = (a, b) => (a.discontinued - b.discontinued) || ((a.perUnit ?? 1e9) - (b.perUnit ?? 1e9));
     const rest = found.filter((x) => !base || String(x._id) !== String(base._id)).sort(byPrice);
@@ -127,7 +128,7 @@ const suggest = async (q) => {
     let brands = [];
     if (mongoose.connection.readyState === 1 && (await Product.exists({ tokens: { $exists: true } }))) {
       const re = tokenRegexes(text);
-      const rows = await Product.find({ $or: [{ nameLower: flexName(t) }, ...(re.length ? [{ tokens: { $all: re } }] : [])] }).select('name manufacturer packLabel discontinued nameLower').limit(60).lean();
+      const rows = await Product.find({ $or: [{ nameLower: flexName(t) }, ...(re.length ? [{ $and: re.map((r) => ({ tokens: r })) }] : [])] }).select('name manufacturer packLabel discontinued nameLower').limit(60).lean();
       const seen = new Set();
       brands = rows.sort((a, b) => (a.discontinued - b.discontinued) || ((b.nameLower.startsWith(t)) - (a.nameLower.startsWith(t))) || a.name.length - b.name.length)
         .filter((x) => !seen.has(x.nameLower) && seen.add(x.nameLower)).slice(0, 8)
@@ -147,8 +148,9 @@ const sources = async () => {
     { name: 'NPPA ceiling prices 2026', status: n ? 'loaded' : 'not_loaded', note: n ? `${n} formulations from the 2026 list (orders dated 25.03.2026 and later revisions). Imported from a supplied file and not yet checked against the gazette.` : 'Run the NPPA import script.' },
     { name: 'Brand listings dataset', status: count ? 'loaded' : 'not_loaded', note: count ? `${count.toLocaleString('en-IN')} brand listings. Prices are listing prices of unknown date, not official figures.` : 'Not imported yet. Run the medicine import script.' },
     { name: 'Pharma Sahi Daam (official NPPA lookup)', status: 'official_lookup', url: 'https://nppaipdms.gov.in/NPPA/PharmaSahiDaam/searchMedicine', note: 'Check the current price here before acting.' },
-    { name: 'Jan Aushadhi', status: 'not_loaded', note: 'No verified price list is loaded. The Jan Aushadhi Sugam app compares generic and branded MRPs.' },
-    { name: 'Online and nearby pharmacies', status: 'not_loaded', note: 'No public price feed. BillLens does not scrape pharmacy sites.' },
+    { name: 'Jan Aushadhi (PMBI)', status: 'loaded', note: `Product and MRP list dated ${require('./datasets').JA_DATE}.`, url: 'https://janaushadhi.gov.in/product-portfolio/product-mrp-list' },
+    { name: 'NPPA notified retail prices', status: 'loaded', note: 'Three 2026 notifications (31 Jul, 27 Aug, 2 Nov) only. Each applies to the named manufacturer.' },
+    { name: 'Online and nearby pharmacies', status: 'user_quotes', note: 'No public price or stock feed. Prices you record, or a feed a pharmacy shares, are shown. BillLens does not scrape pharmacy sites.' },
   ];
 };
-module.exports = { search, suggest, sources, parseQuery, applyAlias, lev };
+module.exports = { search, suggest, sources, parseQuery, applyAlias, findProducts, lev };

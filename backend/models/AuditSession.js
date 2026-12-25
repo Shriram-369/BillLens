@@ -31,6 +31,15 @@ const auditSessionSchema = new mongoose.Schema(
       }),
     },
     extractionWarnings: [{ type: String }],
+    aiConsent: { type: Boolean, default: false },
+    medicines: [
+      {
+        asWritten: String, name: String, strength: String, form: String,
+        handwritten: Boolean, uncertain: Boolean, alternatives: [String], confidence: Number,
+        sourceDocumentId: mongoose.Schema.Types.ObjectId, page: Number,
+        confirmed: { type: Boolean, default: false }, reviewReasons: [String],
+      },
+    ],
     status: {
       type: String,
       enum: ['created', 'uploaded', 'extracted', 'reviewed', 'analyzed', 'failed'],

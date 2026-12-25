@@ -87,6 +87,9 @@ const streamAuditReportPDF = (res, session, billItems, findings) => {
       if (f.evidence && f.evidence.length > 0) {
         doc.text(`Evidence: ${f.evidence.join(' • ')}`);
       }
+      if (f.sources?.length) {
+        doc.text(`Found in: ${f.sources.map((s) => (s.page ? `${s.documentName}, page ${s.page}` : s.documentName)).join('; ')}`);
+      }
       doc.text(`Reference / Source: ${f.referenceSource || 'Deterministic Rule Engine'}`);
       doc.text(`Recommendation: ${f.recommendation}`);
       if (f.suggestedQuestions && f.suggestedQuestions.length > 0) {
