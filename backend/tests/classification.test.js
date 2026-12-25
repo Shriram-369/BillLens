@@ -1,0 +1,10 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const path = require('path');
+const { classify } = require('../services/classificationService');
+const demo = (n) => fs.readFileSync(path.join(__dirname, '..', 'data', 'demo', n), 'utf8');
+test('demo hospital bill', () => assert.equal(classify(demo('sample_hospital_bill.txt'), 'scan1.txt').type, 'hospital_bill'));
+test('demo discharge summary', () => assert.equal(classify(demo('sample_discharge_summary.txt'), 'scan2.txt').type, 'discharge_summary'));
+test('pharmacy invoice', () => assert.equal(classify('ABC Chemist cash memo. Drug licence DL No 123. Batch B12 Expiry 08/27 MRP 45.00 Paracetamol', 'x.jpg').type, 'pharmacy_bill'));
+test('unknown text is other with low confidence', () => { const r = classify('hello world', 'x.png'); assert.equal(r.type, 'other'); assert.ok(r.confidence < 0.4); });

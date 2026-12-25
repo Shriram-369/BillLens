@@ -15,6 +15,7 @@ router.get('/audits/:id', controller.getAuditById);
 router.post(
   '/audits/:id/upload',
   upload.fields([
+    { name: 'files', maxCount: Number(process.env.MAX_FILES_PER_AUDIT) || 10 },
     { name: 'hospital_bill', maxCount: 5 },
     { name: 'discharge_summary', maxCount: 5 },
     { name: 'pharmacy_bill', maxCount: 5 },
@@ -28,6 +29,7 @@ router.post('/audits/:id/extract', controller.extractAuditData);
 router.get('/audits/:id/extracted-data', controller.getExtractedData);
 router.put('/audits/:id/extracted-data', controller.updateExtractedData);
 
+router.patch('/audits/:id/documents/:docId', extras.setDocumentType);
 router.get('/audits/:id/evidence', extras.getEvidence);
 router.get('/audits/:id/documents/:docId/file', extras.getDocumentFile);
 router.post('/audits/:id/ask', extras.ask);

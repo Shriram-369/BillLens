@@ -19,6 +19,7 @@ export const auditApi = {
       headers: { 'Content-Type': 'multipart/form-data' },
       onUploadProgress,
     }),
+  setDocumentType: (id, docId, documentType) => api.patch(`/audits/${id}/documents/${docId}`, { documentType }),
   extractData: (id) => api.post(`/audits/${id}/extract`),
   getExtractedData: (id) => api.get(`/audits/${id}/extracted-data`),
   updateExtractedData: (id, payload) =>

@@ -10,7 +10,7 @@ const documentSchema = new mongoose.Schema({
   originalName: { type: String, required: true },
   documentType: {
     type: String,
-    enum: ['hospital_bill', 'discharge_summary', 'pharmacy_bill', 'medical_estimate'],
+    enum: ['hospital_bill', 'discharge_summary', 'pharmacy_bill', 'medical_estimate', 'prescription', 'diagnostic_report', 'other', 'unclassified'],
     required: true,
   },
   mimeType: { type: String, required: true },
@@ -19,6 +19,8 @@ const documentSchema = new mongoose.Schema({
   storageResourceType: { type: String, default: null },
   fileUrl: { type: String, default: null },
   extractedText: { type: String, default: '' },
+  classification: { type: Object, default: null },
+  typeLocked: { type: Boolean, default: false },
   extractedData: { type: Object, default: null },
   ocrLines: { type: Array, default: [] },
   ocrConfidence: { type: Number, default: null },

@@ -9,7 +9,16 @@ const { getLocalPath, removeAll } = require('../services/storageService');
 const { locate } = require('../services/evidenceService');
 const { answerQuestion } = require('../services/geminiService');
 
-const own = (req) => mongoose.Types.ObjectId.isValid(req.params.id) && AuditSession.findOne({ _id: req.params.id, owner: req.user._id });
+const own = (req) => {
+  const id = req.params.id;
+
+  return AuditSession.findOne({
+    ...(mongoose.Types.ObjectId.isValid(id)
+      ? { $or: [{ _id: id }, { sessionId: id }] }
+      : { sessionId: id }),
+    owner: req.user._id,
+  });
+};
 const wrap = (fn) => async (req, res, next) => {
   try {
     const session = await own(req);
@@ -38,6 +47,18 @@ exports.deleteAudit = wrap(async (req, res, session) => {
   await Promise.all([AuditFinding.deleteMany({ auditSessionId: session._id }), BillItem.deleteMany({ auditSessionId: session._id }), Document.deleteMany({ auditSessionId: session._id })]);
   await session.deleteOne();
   res.json({ success: true, remoteFilesNotDeleted: remoteFailures });
+});
+
+const TYPES = ['hospital_bill', 'discharge_summary', 'pharmacy_bill', 'medical_estimate', 'prescription', 'diagnostic_report', 'other'];
+exports.setDocumentType = wrap(async (req, res, session) => {
+  const type = req.body?.documentType;
+  if (!TYPES.includes(type)) return res.status(400).json({ success: false, error: 'Unknown document type.' });
+  const doc = mongoose.Types.ObjectId.isValid(req.params.docId) && (await Document.findOne({ _id: req.params.docId, auditSessionId: session._id }));
+  if (!doc) return res.status(404).json({ success: false, error: 'Document not found.' });
+  doc.documentType = type; doc.typeLocked = true;
+  doc.classification = { ...(doc.classification || {}), type, source: 'user', confidence: 1 };
+  await doc.save();
+  res.json({ success: true, data: { _id: doc._id, documentType: type } });
 });
 
 exports.ask = wrap(async (req, res, session) => {

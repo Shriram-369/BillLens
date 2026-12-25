@@ -66,3 +66,26 @@ console.log('E2E passed');
   assert.equal((await A('/medicines/search?q=a')).status, 400);
   console.log('medicine passed');
 }
+{
+  const A = await user(), B = await user();
+  const id = (await (await A('/audits', { method: 'POST' })).json()).data._id;
+  const fd = new FormData();
+  const txt = (s, n) => fd.append('files', new Blob([s], { type: 'text/plain' }), n);
+  txt('Sunrise Hospital Final Bill. Bill No 1. Room charges 3000.00 Nursing charges 500.00 OT charges 9000.00 Total amount 12500.00 Net payable 12500.00', 'scan_001.txt');
+  txt('Discharge Summary. Date of discharge 10-12-2026. Diagnosis: appendicitis. Procedure performed: appendectomy. Advice on discharge: rest.', 'scan_002.txt');
+  txt('Green Chemist cash memo. Drug licence DL No 55. Batch A1 Expiry 09/28 MRP 30.00 Paracetamol 650', 'scan_003.txt');
+  assert.equal((await A(`/audits/${id}/upload`, { method: 'POST', body: fd })).status, 201);
+  assert.equal((await A(`/audits/${id}/extract`, { method: 'POST' })).status, 200);
+  const docs = (await (await A(`/audits/${id}`)).json()).data.documents;
+  const type = (n) => docs.find((d) => d.originalName === n).documentType;
+  assert.equal(type('scan_001.txt'), 'hospital_bill'); assert.equal(type('scan_002.txt'), 'discharge_summary'); assert.equal(type('scan_003.txt'), 'pharmacy_bill');
+  const d3 = docs.find((d) => d.originalName === 'scan_003.txt')._id;
+  const patch = (u, b) => (who) => who(`/audits/${id}/documents/${u}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) });
+  assert.equal((await patch(d3, { documentType: 'bogus' })(A)).status, 400);
+  assert.equal((await patch(d3, { documentType: 'prescription' })(B)).status, 404);
+  assert.equal((await patch(d3, { documentType: 'prescription' })(A)).status, 200);
+  await A(`/audits/${id}/extract`, { method: 'POST' });
+  const again = (await (await A(`/audits/${id}`)).json()).data.documents.find((d) => d.originalName === 'scan_003.txt');
+  assert.equal(again.documentType, 'prescription');
+  console.log('unified upload passed');
+}

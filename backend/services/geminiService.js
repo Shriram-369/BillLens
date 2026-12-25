@@ -15,7 +15,7 @@ const getGeminiModel = () => {
   const modelName =
     process.env.GEMINI_MODEL && !process.env.GEMINI_MODEL.includes('YOUR_')
       ? process.env.GEMINI_MODEL
-      : 'gemini-2.5-flash';
+      : 'gemini-3.5-flash-lite';
   return genAI.getGenerativeModel({ model: modelName });
 };
 

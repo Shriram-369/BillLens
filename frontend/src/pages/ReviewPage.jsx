@@ -1,3 +1,4 @@
+import DocumentTypes from '../components/DocumentTypes';
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Plus, Trash2, AlertTriangle, ArrowRight } from 'lucide-react';
@@ -121,6 +122,7 @@ export default function ReviewPage() {
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
       <ProgressStepper currentStep={1} />
+      <DocumentTypes auditId={id} />
 
       <div className="mb-6">
         <h1 className="text-2xl font-bold text-navy-900">Review & Confirm Extracted Data</h1>

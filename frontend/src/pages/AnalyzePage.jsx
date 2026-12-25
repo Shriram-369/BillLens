@@ -7,10 +7,7 @@ import { auditApi } from '../services/api';
 
 export default function AnalyzePage() {
   const navigate = useNavigate();
-  const [hospitalBills, setHospitalBills] = useState([]);
-  const [dischargeSummaries, setDischargeSummaries] = useState([]);
-  const [pharmacyBills, setPharmacyBills] = useState([]);
-  const [estimates, setEstimates] = useState([]);
+  const [files, setFiles] = useState([]);
 
   const [statusMessage, setStatusMessage] = useState('');
   const [uploadProgress, setUploadProgress] = useState(0);
@@ -21,8 +18,8 @@ export default function AnalyzePage() {
     e.preventDefault();
     setError('');
 
-    if (hospitalBills.length === 0) {
-      setError('Please upload at least one Hospital Bill (PDF, JPG, or PNG).');
+    if (files.length === 0) {
+      setError('Please add at least one document (a hospital bill is the most useful).');
       return;
     }
 
@@ -34,10 +31,7 @@ export default function AnalyzePage() {
 
       setStatusMessage('Uploading documents...');
       const formData = new FormData();
-      hospitalBills.forEach((f) => formData.append('hospital_bill', f));
-      dischargeSummaries.forEach((f) => formData.append('discharge_summary', f));
-      pharmacyBills.forEach((f) => formData.append('pharmacy_bill', f));
-      estimates.forEach((f) => formData.append('medical_estimate', f));
+      files.forEach((f) => formData.append('files', f));
 
       await auditApi.uploadDocuments(sessionId, formData, (evt) => {
         if (evt.total) {
@@ -114,33 +108,13 @@ export default function AnalyzePage() {
       )}
 
       <form onSubmit={handleAnalyze} className="space-y-6">
-        <div className="grid gap-6 md:grid-cols-2">
-          <FileUploader
-            label="Hospital Bill"
-            description="Final itemized hospital bill (PDF, JPG, PNG)."
-            required
-            files={hospitalBills}
-            onChange={setHospitalBills}
-          />
-          <FileUploader
-            label="Discharge Summary"
-            description="Used to cross-verify billed procedures, tests, and medicines."
-            files={dischargeSummaries}
-            onChange={setDischargeSummaries}
-          />
-          <FileUploader
-            label="Pharmacy Bill"
-            description="Separate pharmacy invoices if billed outside the main invoice."
-            files={pharmacyBills}
-            onChange={setPharmacyBills}
-          />
-          <FileUploader
-            label="Medical Estimate"
-            description="Pre-admission cost estimate for reference."
-            files={estimates}
-            onChange={setEstimates}
-          />
-        </div>
+        <FileUploader
+          label="Your documents"
+          description="Drop everything together: hospital bill, discharge summary, pharmacy bills, estimates, prescriptions or test reports (PDF, JPG, PNG). BillLens works out what each one is, and you can correct it on the next screen."
+          required
+          files={files}
+          onChange={setFiles}
+        />
 
         {loading && (
           <div className="rounded-xl border border-slate-200 bg-white p-4">

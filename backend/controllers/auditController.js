@@ -1,4 +1,5 @@
 const fs = require('fs');
+const { classify } = require('../services/classificationService');
 const { getLocalPath } = require('../services/storageService');
 const path = require('path');
 const { v4: uuidv4 } = require('uuid');
@@ -155,6 +156,7 @@ exports.uploadDocuments = async (req, res, next) => {
 
     const uploadedFiles = req.files || {};
     const fieldTypes = [
+      'files',
       'hospital_bill',
       'discharge_summary',
       'pharmacy_bill',
@@ -179,7 +181,9 @@ exports.uploadDocuments = async (req, res, next) => {
         const docRecord = await Document.create({
           auditSessionId: session._id,
           originalName: file.originalname,
-          documentType: field,
+          documentType: field === 'files' ? 'unclassified' : field,
+          classification: field === 'files' ? null : { type: field, confidence: 1, reasons: ['chosen by user'], source: 'user' },
+          typeLocked: field !== 'files',
           mimeType: file.mimetype,
           localPath: file.path,
           fileUrl: cloudUrl,
@@ -244,6 +248,12 @@ exports.extractAuditData = async (req, res, next) => {
         docRecord.ocrLines = ocrResult.lines || [];
         docRecord.extractedText = ocrResult.text;
         docRecord.ocrConfidence = ocrResult.confidence;
+        if (!docRecord.typeLocked) {
+          const c = classify(ocrResult.text, docRecord.originalName);
+          docRecord.documentType = c.type;
+          docRecord.classification = { ...c, source: 'auto' };
+          if (c.confidence < 0.4) warnings.push(`${docRecord.originalName}: could not tell what kind of document this is. Please check its type.`);
+        }
         docRecord.extractionStatus = 'completed';
         await docRecord.save();
 
@@ -251,7 +261,7 @@ exports.extractAuditData = async (req, res, next) => {
 
         if (['hospital_bill', 'pharmacy_bill', 'medical_estimate'].includes(docRecord.documentType)) {
           billDocs.push({ doc: docRecord, text: ocrResult.text });
-        } else if (docRecord.documentType === 'discharge_summary') {
+        } else if (['discharge_summary', 'prescription', 'diagnostic_report'].includes(docRecord.documentType)) {
           dischargeTextCombined += `\n--- ${docRecord.originalName} ---\n${ocrResult.text}\n`;
         }
 
