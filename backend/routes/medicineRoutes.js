@@ -1,6 +1,12 @@
 const express = require('express');
-const { search, sources } = require('../services/medicineService');
+const { search, suggest, sources } = require('../services/medicineService');
 const router = express.Router();
+router.get('/suggest', async (req, res, next) => {
+  try {
+    const q = String(req.query.q || '').trim().slice(0, 60);
+    res.json({ success: true, data: { suggestions: q.length < 2 ? [] : await suggest(q) } });
+  } catch (e) { next(e); }
+});
 router.get('/search', async (req, res, next) => {
   try {
     const q = String(req.query.q || '').trim();

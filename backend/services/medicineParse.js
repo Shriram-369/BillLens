@@ -13,11 +13,13 @@ const parsePack = (label) => {
   const k = m[2].replace(/s$/, '');
   return { qty: Number(m[1]), kind: k === 'gm' ? 'g' : k };
 };
+const words = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9.]+/g, ' ').split(/\s+/).filter(Boolean);
 const PER_UNIT = ['tablet', 'capsule', 'ml', 'g'];
 const parseProduct = (r) => {
   const comps = [r.c1, r.c2].map(parseComposition).filter(Boolean), pack = parsePack(r.pack), price = Number(r.price);
-  return { name: r.name.trim(), nameLower: clean(r.name), price, discontinued: /^true$/i.test(r.disc), manufacturer: r.mfr.trim(), packLabel: r.pack.trim(),
+  const tokens = [...new Set([...words(r.name), ...comps.flatMap((c) => words(c.name)), ...comps.flatMap((c) => (c.strength ? [c.strength.replace(/[^a-z0-9.]/g, ''), ...(c.strength.match(/\d+(?:\.\d+)?/g) || [])] : []))])];
+  return { tokens, name: r.name.trim(), nameLower: clean(r.name), price, discontinued: /^true$/i.test(r.disc), manufacturer: r.mfr.trim(), packLabel: r.pack.trim(),
     packQty: pack.qty, packKind: pack.kind, perUnit: pack.qty > 0 && PER_UNIT.includes(pack.kind) ? +(price / pack.qty).toFixed(4) : null,
     comps, compKey: comps.map((c) => `${c.name}:${c.strength || ''}`).sort().join('+'), compText: comps.map((c) => `${c.name} ${c.strength || ''}`).join(' ') };
 };
-module.exports = { parseComposition, parsePack, parseProduct };
+module.exports = { words, parseComposition, parsePack, parseProduct };

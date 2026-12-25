@@ -51,7 +51,7 @@ h2 { font-weight: 600; }
 .dark .bg-navy-900 { background-image: none; }
 a, button { transition: background-color .15s, box-shadow .15s, transform .15s, color .15s; }
 :focus-visible { outline: 3px solid #0F766E; outline-offset: 2px; border-radius: 6px; }
-::selection { background: rgba(245,165,36,.35); }
+::selection { background: #bfdbfe; color: #0a1f33; }
 .hero-bg { background-image: radial-gradient(52rem 26rem at 88% -8%, rgba(245,165,36,.22), transparent 62%), radial-gradient(46rem 26rem at -8% 8%, rgba(15,118,110,.18), transparent 62%); }
 .dark .hero-bg { background-image: radial-gradient(52rem 26rem at 88% -8%, rgba(245,165,36,.10), transparent 62%), radial-gradient(46rem 26rem at -8% 8%, rgba(20,184,166,.12), transparent 62%); }
 .lens-ring { position: absolute; border-radius: 9999px; border: 6px solid #F5A524; box-shadow: 0 0 0 12px rgba(245,165,36,.16), inset 0 0 28px rgba(245,165,36,.3); pointer-events: none; }

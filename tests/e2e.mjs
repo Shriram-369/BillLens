@@ -62,10 +62,16 @@ console.log('E2E passed');
   assert.equal((await fetch(`${API}/medicines/search?q=paracetamol`)).status, 401);
   const r = await (await A('/medicines/search?q=drug%20eluting%20stent&packSize=1&mrp=50000')).json();
   assert.equal(r.data.official.length, 1);
-  assert.equal(r.data.official[0].packCheck.verdict, 'above_with_max_gst');
+  assert.equal(r.data.official[0].packs[0].packCheck.verdict, 'above_with_max_gst');
   const pc = await (await A('/medicines/search?q=paracetamol%20650')).json();
-  assert.equal(pc.data.official[0].ceiling, 2.05);
+  assert.equal(pc.data.official[0].packs[0].ceiling, 2.05);
   if (pc.data.productStatus === 'ok') assert.ok(pc.data.products.length > 0);
+  const sg = await (await A('/medicines/suggest?q=para')).json();
+  assert.ok(sg.data.suggestions.some((x) => x.type === 'salt' && /paracetamol/i.test(x.label)), 'salt suggestion');
+  assert.ok((await (await A('/medicines/suggest?q=dolo')).json()).data.suggestions.some((x) => x.type === 'brand' && /dolo/i.test(x.label)), 'brand suggestion');
+  const typo = await (await A('/medicines/search?q=paracetmol%20650')).json();
+  assert.equal(typo.data.correctedTo, 'paracetamol 650'); assert.equal(typo.data.official[0].packs[0].ceiling, 2.05);
+  assert.equal((await (await A('/medicines/search?q=pcm%20650')).json()).data.official[0].packs[0].ceiling, 2.05);
   assert.equal((await A('/medicines/search?q=a')).status, 400);
   console.log('medicine passed');
 }
