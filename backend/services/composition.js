@@ -5,7 +5,7 @@
 // Spellings and names that mean the same ingredient. Only explicit entries: salts that differ in
 // practice (metoprolol succinate / tartrate, diclofenac sodium / potassium) are never merged.
 const SYNONYMS = {
-  amoxycillin: 'amoxicillin', acetaminophen: 'paracetamol', frusemide: 'furosemide', cetrizine: 'cetirizine', levocetrizine: 'levocetirizine',
+  amoxycillin: 'amoxicillin', acetaminophen: 'paracetamol', frusemide: 'furosemide', sulphamethoxazole: 'sulfamethoxazole', cetrizine: 'cetirizine', levocetrizine: 'levocetirizine',
   'metformin hydrochloride': 'metformin', 'metformin hcl': 'metformin', 'amlodipine besylate': 'amlodipine', 'amlodipine besilate': 'amlodipine',
   'potassium clavulanate': 'clavulanic acid', 'clavulanate potassium': 'clavulanic acid', 'atorvastatin calcium': 'atorvastatin', 'rosuvastatin calcium': 'rosuvastatin',
   'sitagliptin phosphate': 'sitagliptin', 'montelukast sodium': 'montelukast', 'pantoprazole sodium': 'pantoprazole', 'rabeprazole sodium': 'rabeprazole',
@@ -22,7 +22,8 @@ const GASTRO_INHERENT = /prazole$/; // proton pump inhibitors are gastro-resista
 
 const canonicalSalt = (name) => {
   const n = String(name || '').toLowerCase().replace(/\b(ip|bp|usp)\b/g, ' ').replace(/[^a-z0-9\- ]+/g, ' ').replace(/\s+/g, ' ').trim();
-  return SYNONYMS[n] || n;
+  const s = n.replace(/^s ?- ?/, 's-'); // an S-isomer stays a different ingredient from the mixture
+  return SYNONYMS[s] || s;
 };
 
 // "1g" -> "1000mg", "250mcg" -> "0.25mg", "30mg/5ml" -> "6mg/ml". Returns null if not understood.
@@ -53,8 +54,27 @@ const makeKey = ({ components, form, release = '', variant = '' }) => {
 
 // Parse a generic description such as "Aceclofenac 100mg and Paracetamol 325mg Tablets" or
 // "Paracetamol 650 mg tablet". Every ingredient must be "name strength"; otherwise returns null.
+// Rewrites known naming styles into "name strength" lists. It only rearranges what is written.
+const tidy = (text) => {
+  let t = String(text || '').replace(/\bI\.P\.?/gi, 'IP').replace(/\bS\s*\(\s*-\s*\)\s*-?\s*/g, 'S-').replace(/\bS\s*-\s*(?=[A-Z])/g, 'S-');
+  t = t.replace(/^Co-trimoxazole\s*\(([^)]*)\)/i, '$1');
+  t = t.replace(/Acetylsalicylic Acid\s*\(Aspirin\)/i, 'Aspirin').replace(/Nicoumalone\s*\/\s*Acenocoumarol|Nicoumalone\s*\(Acenocoumarol\)/i, 'Acenocoumarol');
+  // "A + B Tablet (50/12.5 Mg)": pair names with strengths only when the counts agree
+  const m = t.match(/^([^()]+?)\s+(Tablets?|Capsules?)\s*\(([^()]*\/[^()]*)\)\s*$/i);
+  if (m) {
+    const names = m[1].split('+').map((x) => x.trim()), parts = m[3].split('/').map((x) => x.trim());
+    const tail = parts[parts.length - 1].match(/(mg|mcg|g|iu)$/i)?.[1];
+    // The short style leaves out the release type, so skip medicines commonly sold in a slow-release form too.
+    if (names.length === parts.length && tail && !names.some((n) => /metformin|metoprolol|gliclazide|nifedipine|zolpidem/i.test(n))) {
+      const strengths = parts.map((p) => (/(mg|mcg|g|iu)$/i.test(p) ? p : tail.toLowerCase() === 'mg' ? `${p} mg` : null));
+      if (strengths.every(Boolean)) t = `${names.map((n, i) => `${n} ${strengths[i]}`).join(' + ')} ${m[2]}`;
+    }
+  }
+  return t;
+};
+
 const parseGeneric = (text) => {
-  const raw = String(text || '');
+  const raw = tidy(text);
   const form = formOf(raw), release = releaseOf(raw), variant = variantOf(raw);
   if (!form) return null;
   const body = raw
@@ -64,7 +84,7 @@ const parseGeneric = (text) => {
   const parts = body.split(/\s*(?:,|\+|&|\band\b)\s*/i).map((p) => p.trim()).filter(Boolean);
   const components = [];
   for (const p of parts) {
-    const m = p.match(/^([a-z][a-z\- ]*?)\s*\(?\s*(\d+(?:\.\d+)?\s*(?:mg|mcg|gm|g|iu))\s*\)?$/i);
+    const m = p.match(/^([a-z][a-z\- ]*?(?:\b(?:d[23]|b\d{1,2}|k2))?)\s*\(?\s*(\d+(?:\.\d+)?\s*(?:mg|mcg|gm|g|iu))\s*\)?$/i);
     if (!m) return null;
     components.push({ name: canonicalSalt(m[1]), strength: canonicalStrength(m[2]) });
   }

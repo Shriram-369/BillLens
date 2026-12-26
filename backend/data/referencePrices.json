@@ -5,8 +5,7 @@
       "label": "DEMO-ONLY CONFIGURABLE THRESHOLDS",
       "consumableMarkupMediumPct": 40,
       "consumableMarkupHighPct": 100,
-      "referenceDeviationMediumPct": 35,
-      "nppaGstAllowancePct": 12
+      "referenceDeviationMediumPct": 35
     }
   },
   "entries": [

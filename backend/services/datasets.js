@@ -11,14 +11,19 @@ const once = (fn) => { let v; return () => (v === undefined ? (v = fn()) : v); }
 const csvObjects = (file) => { const [h, ...rows] = parseCsv(fs.readFileSync(file, 'utf8')); return rows.map((r) => Object.fromEntries(h.map((k, i) => [k.trim(), (r[i] || '').trim()]))); };
 const gz = (file) => JSON.parse(zlib.gunzipSync(fs.readFileSync(file)).toString());
 
-const JA_DATE = '2026-12-21';
-const janAushadhi = once(() => csvObjects(data('source', `janaushadhi_product_mrp_list_${JA_DATE}.csv`)).map((r) => {
+// Every dated PMBI list in data/source is kept: the newest answers today's question, the older ones give history.
+const JA_FILE = /^janaushadhi_product_mrp_list_(\d{4}-\d{2}-\d{2})\.csv$/;
+const JA_DATES = fs.readdirSync(data('source')).map((f) => f.match(JA_FILE)?.[1]).filter(Boolean).sort();
+const JA_DATE = JA_DATES[JA_DATES.length - 1];
+const janList = (date) => csvObjects(data('source', `janaushadhi_product_mrp_list_${date}.csv`)).map((r) => {
   const parsed = c.parseGeneric(r['Generic Name']);
   const pack = r['Unit Size'].match(/^(\d+)'s\b/);
   const mrp = Number(r.MRP) > 0 ? Number(r.MRP) : null; // 0 means "MRP under process"
   const qty = pack ? Number(pack[1]) : null;
   return { code: r['Drug Code'], name: r['Generic Name'], packLabel: r['Unit Size'], packQty: qty, mrp, perUnit: mrp && qty ? +(mrp / qty).toFixed(4) : null, key: parsed?.key || null };
-}));
+});
+const janAushadhi = once(() => janList(JA_DATE));
+const janHistory = once(() => JA_DATES.map((date) => ({ date, items: date === JA_DATE ? janAushadhi() : janList(date) })));
 
 const retailPrices = once(() => csvObjects(data('source', 'nppa_retail_prices_2026.csv')).map((r) => {
   const parts = r.composition.split('+').map((p) => p.trim().match(/^([a-z][a-z\- ]*?)\s+(\d+(?:\.\d+)?(?:mg|mcg|g|iu))$/i));
@@ -49,4 +54,4 @@ const nearbyKendras = (pin, limit = 8, radius = 50) => {
   return { kendras: near.slice(0, limit), pinKnown: known, radiusKm: radius, asOf, source };
 };
 
-module.exports = { JA_DATE, janAushadhi, retailPrices, ceilings, nearbyKendras, distanceKm };
+module.exports = { JA_DATE, janAushadhi, janHistory, retailPrices, ceilings, nearbyKendras, distanceKm };

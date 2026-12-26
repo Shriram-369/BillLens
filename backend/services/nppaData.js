@@ -37,7 +37,7 @@ const asReferenceEntries = () => load().rows.filter((r) => ['tablet', 'capsule',
   return { id: `NPPA-2026-${r.no}`, productName: `${r.drug} ${r.form}`.replace(/\s+/g, ' '), aliases: [], category: stent ? 'implant' : 'medicine',
     strength: r.strengths[0] || null, strengthList: r.strengths, formulation: r.form, packSize: null, unit: r.unitKind, referencePrice: r.ceiling,
     sourceType: 'NPPA_REPORTED', sourceLabel: `NPPA ceiling price list 2026 (${r.order}), from a supplied CSV not yet checked against the gazette`, sourceUrl: null,
-    applicableDate: r.inForce, applicabilityConditions: 'Ceiling per unit excluding GST. Confirm on Pharma Sahi Daam before relying on it.', isLegallyBindingCeiling: true, verified: false, lastVerifiedAt: null,
+    applicableDate: r.inForce, applicabilityConditions: 'Ceiling per unit excluding GST. Confirm on Pharma Sahi Daam before relying on it.', isLegallyBindingCeiling: true, verified: Boolean(r.verified), lastVerifiedAt: r.verifiedOn || null,
     ...(stent ? { requiredAny: des ? [['drug', 'eluting'], ['des']] : [['bare', 'metal']] } : {}) };
 });
 module.exports = { parseRow, load, officialMatches, asReferenceEntries, strengthsOf };

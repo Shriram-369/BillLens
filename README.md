@@ -80,3 +80,10 @@ Open `http://localhost:5173`.
 
 ## Important Disclaimer
 This project is an automated preliminary billing review prototype built for demonstration. The sample bills and `referencePrices.json` are synthetic demonstration data; the medicine price datasets are described above and are unverified. Findings require verification with the hospital and do not constitute legal determinations of fraud or overcharging.
+
+## Price age, history and checks
+- **Savings** use only dated prices: a Jan Aushadhi list up to 180 days old, or a shop price up to 90 days old. Brand dataset prices are undated and never count. These limits are in `backend/services/freshness.js`.
+- **History:** keep each new PMBI list in `backend/data/source/janaushadhi_product_mrp_list_YYYY-MM-DD.csv`; the newest is current, older ones show as history.
+- **Re-import brands after upgrading**, because ingredient naming rules changed: `npm run import:medicines -- data/external/updated_indian_medicine_data.csv`
+- **Pharmacy feed** (only from a pharmacy that has agreed in writing): `npm run import:quotes -- feed.csv --supplier "Name" --dry-run`, then without `--dry-run`.
+- **Check NPPA ceilings** against an official PDF: `python3 scripts/verifyNppa.py list.pdf --label "NPPA list dated dd.mm.yyyy"`, review `nppa-verification.csv`, then add `--apply`.

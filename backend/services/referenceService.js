@@ -1,3 +1,4 @@
+const { maxGstPct, parseBillDate } = require('./gst');
 const fs = require('fs');
 const path = require('path');
 const { normalizeText, tokenOverlapScore } = require('../utils/normalize');
@@ -54,7 +55,9 @@ const findReferenceMatch = (billItem, entries) => {
   return null;
 };
 
-const analyzeReferencePrices = (billItems) => {
+const analyzeReferencePrices = (billItems, billDate) => {
+  const gstPct = maxGstPct(billDate);
+  const gstBasis = parseBillDate(billDate) == null ? 'bill date not read, current rate assumed' : 'by bill date';
   const refData = loadReferenceData();
   const entries = [...(refData.entries || []), ...require('./nppaData').asReferenceEntries()];
   const thresholds = refData.metadata?.demoThresholds || {
@@ -132,7 +135,7 @@ const analyzeReferencePrices = (billItems) => {
         percentageDifference,
         benchmarkDate: entry.applicableDate,
       });
-    } else if (entry.sourceType === 'NPPA_REPORTED' && percentageDifference > (thresholds.nppaGstAllowancePct ?? 12)) {
+    } else if (entry.sourceType === 'NPPA_REPORTED' && percentageDifference > gstPct) {
       findings.push({
         itemName: item.itemName,
         category: item.category,
@@ -143,7 +146,7 @@ const analyzeReferencePrices = (billItems) => {
           `Hospital unit price: INR ${hospitalUnitPrice}${item.unit ? '' : ' (billing unit not stated; assumed per ${entry.unit})'}`,
           `Reported ceiling: INR ${refPrice} per ${entry.unit}, excluding GST`,
           `Source: ${entry.sourceUrl} (${entry.applicableDate})`,
-          `Allowance for GST: ${thresholds.nppaGstAllowancePct ?? 12}% (configurable assumption)`,
+          `Allowance for GST: up to ${gstPct}% (${gstBasis}); some medicines carry none`,
         ],
         riskLevel: 'medium',
         confidence: item.unit ? matchConfidence : Math.min(matchConfidence, 0.5),

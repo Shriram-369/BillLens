@@ -7,8 +7,16 @@ const inr = (n) => (n == null ? '—' : `₹${Number(n).toLocaleString('en-IN', 
 const CEILING = {
   at_or_below_ceiling: 'Your price per unit is at or below the NPPA ceiling.',
   cannot_tell_gst: 'Your price is above the NPPA ceiling before GST. The ceiling excludes GST, so this may or may not be within the limit.',
-  above_with_max_gst: 'Your price is above the NPPA ceiling even with 12% added for GST. Check it on Pharma Sahi Daam.',
+  above_with_max_gst: 'Your price is above the NPPA ceiling even with 5% added for GST, the current rate on medicines. Check it on Pharma Sahi Daam.',
 };
+const AGE = {
+  current: ['Current', 'bg-teal-50 text-teal-800'], ageing: ['Getting old', 'bg-amber-50 text-amber-800'],
+  expired: ['Expired', 'bg-rose-50 text-rose-800'], undated: ['No date', 'bg-slate-100 text-slate-600'],
+};
+function Badge({ f }) {
+  const [label, colour] = AGE[f?.status] || AGE.undated;
+  return <span className={`inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold ${colour}`}>{label}{f?.ageDays != null && `, ${f.ageDays} days`}</span>;
+}
 const card = 'rounded-2xl border border-slate-200 bg-white p-5 shadow-sm';
 const field = 'mt-1 w-full rounded-lg border border-slate-300 p-2';
 const link = 'font-semibold text-teal-700 underline';
@@ -34,11 +42,12 @@ export default function MedicinePage() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [quiet, setQuiet] = useState(0);
-  const [quote, setQuote] = useState({ pharmacy: '', channel: 'local', pin: '', packQty: '', price: '', inStock: '' });
+  const [quote, setQuote] = useState({ pharmacy: '', channel: 'local', pin: '', packQty: '', price: '', inStock: '', asOf: '' });
+  const [maker, setMaker] = useState('');
   const fail = (e) => setError(e.response?.data?.error || 'Request failed. Is the server running?');
 
   const compare = async (k) => {
-    setKey(k); setBusy(true); setError('');
+    setKey(k); setBusy(true); setError(''); if (k !== key) setMaker('');
     try { setRes((await auditApi.compareMedicine({ key: k, paid: form.paid || undefined, packQty: form.packQty || undefined, pin: form.pin || undefined })).data.data); } catch (e) { fail(e); }
     setBusy(false);
   };
@@ -53,14 +62,14 @@ export default function MedicinePage() {
   const saveQuote = async (e) => {
     e.preventDefault(); setError('');
     try {
-      await auditApi.addQuote({ key, ...quote, pin: quote.pin || undefined, inStock: quote.inStock === '' ? undefined : quote.inStock === 'yes' });
+      await auditApi.addQuote({ key, ...quote, pin: quote.pin || undefined, asOf: quote.asOf || undefined, inStock: quote.inStock === '' ? undefined : quote.inStock === 'yes' });
       setQuote({ ...quote, pharmacy: '', price: '' });
       compare(key);
     } catch (err) { fail(err); }
   };
   const removeQuote = async (id) => { try { await auditApi.deleteQuote(id); compare(key); } catch (e) { fail(e); } };
   const quoteRows = (list, withPlace) => list.map((x) => [
-    <span>{x.pharmacy}<span className="block text-xs text-slate-500">{x.source === 'feed' ? 'pharmacy feed' : 'recorded by you'}, {String(x.asOf).slice(0, 10)}</span></span>,
+    <span>{x.pharmacy}<span className="block text-xs text-slate-500">{x.source === 'feed' ? 'pharmacy feed' : 'recorded by you'}, {String(x.asOf).slice(0, 10)}</span><Badge f={x.freshness} /></span>,
     x.product, `${inr(x.price)} for ${x.packQty}`, inr(x.perUnit),
     ...(withPlace ? [x.distanceKm == null ? '—' : `≈ ${x.distanceKm} km`, x.inStock == null ? 'not stated' : x.inStock ? 'in stock then' : 'out of stock then'] : []),
     x.source === 'user' ? <button type="button" className="underline" onClick={() => removeQuote(x.id)}>Delete</button> : null,
@@ -88,7 +97,7 @@ export default function MedicinePage() {
           <div className="mt-3 flex flex-col gap-2">
             {candidates.map((c) => (
               <button key={c.key} type="button" aria-pressed={key === c.key} onClick={() => compare(c.key)} className={`rounded-xl border p-3 text-left text-sm ${key === c.key ? 'border-teal-600 bg-teal-50' : 'border-slate-200'}`}>
-                <b className="text-slate-900">{c.description}</b><span className="block text-xs text-slate-500">matched {c.matched} ({c.via})</span>
+                <b className="text-slate-900">{c.description}</b><span className="block text-xs text-slate-500">matched {c.matched} ({c.via})</span><span className="block text-xs text-slate-500">Jan Aushadhi price: {c.has.janAushadhi ? 'yes' : 'none found'} · NPPA ceiling: {c.has.ceiling ? 'yes' : 'none found'}</span>
               </button>
             ))}
           </div>
@@ -107,28 +116,36 @@ export default function MedicinePage() {
               <>
                 <p className="mt-2 text-sm">You paid {inr(res.payingMore.paidPerUnit)} per unit.{res.payingMore.lowestPerUnit != null && ` Lowest reference found: ${inr(res.payingMore.lowestPerUnit)} (${res.payingMore.lowestSource}).`}</p>
                 {res.payingMore.possibleSavingPerPack != null && <p className="mt-1 text-lg font-semibold text-slate-900">Up to {inr(res.payingMore.possibleSavingPerPack)} less for the same quantity.</p>}
+                {res.payingMore.lowestPerUnit == null && <p className="mt-1 text-sm">No dated, current price is available, so no saving is calculated.</p>}
                 {res.payingMore.vsCeiling && <p className="mt-1 text-sm">{CEILING[res.payingMore.vsCeiling]}</p>}
               </>
             )}
-            <p className="mt-1 text-xs text-slate-500">Typical (median) price among current brand listings: {inr(res.payingMore.typicalBrandPerUnit)} per unit.</p>
+            {res.payingMore.notCounted.map((n) => <p key={n} className="mt-1 text-xs text-slate-500">{n}</p>)}
           </section>
 
           <section className={card}>
             <h2 className="text-xl text-navy-900">2. Is there a cheaper equivalent?</h2>
-            <h3 className="mt-4 font-semibold text-navy-900">Jan Aushadhi (PMBI list of {res.janAushadhi.asOf})</h3>
+            <h3 className="mt-4 font-semibold text-navy-900">Jan Aushadhi (PMBI list of {res.janAushadhi.asOf}) <Badge f={res.janAushadhi.freshness} /></h3>
             {res.janAushadhi.items.length ? <Table head={['Product', 'Pack', 'MRP', 'Per unit']} rows={res.janAushadhi.items.map((j) => [j.name, j.packLabel, j.mrp == null ? 'price not yet set' : inr(j.mrp), inr(j.perUnit)])} /> : <p className="mt-2 text-sm text-slate-600">No matching product could be read from the PMBI list. Some PMBI entries cannot be matched automatically, so you can also ask at a Kendra.</p>}
-            <h3 className="mt-6 font-semibold text-navy-900">Brands with the same listed composition{res.brands.total > 0 && ` (${res.brands.total}, cheapest first)`}</h3>
+            <h3 className="mt-6 font-semibold text-navy-900">Brands with the same listed composition{res.brands.total > 0 && ` (${res.brands.total}, cheapest first)`} <Badge /></h3>
+            <p className="mt-1 text-sm text-slate-600">Old listing prices with no date. Use this to find names, not to judge today&apos;s price. These are never counted as a saving.{res.payingMore.typicalOldListingPerUnit != null && ` Median old listing: ${inr(res.payingMore.typicalOldListingPerUnit)} per unit.`}</p>
             {res.brands.status !== 'ok' && <p className="mt-2 text-sm text-slate-600">{res.brands.status === 'not_imported' ? 'The brand dataset is not imported. See the README.' : 'The database is unavailable.'}</p>}
-            {res.brands.items.length > 0 && <Table head={['Brand', 'Maker', 'Pack', 'Listed price', 'Per unit']} rows={res.brands.items.map((b) => [<span>{b.name}{b.compositionMayBeIncomplete && <span className="block text-xs text-amber-800">The dataset lists two ingredients at most: check the strip has no others.</span>}</span>, b.manufacturer, b.packLabel, inr(b.price), inr(b.perUnit)])} />}
-            <p className="mt-2 text-xs text-slate-500">Brand prices are old listing prices from a public dataset, not current or official. Check the MRP on the strip.</p>
+            {res.brands.items.length > 0 && (
+              <details className="mt-3">
+                <summary className="cursor-pointer text-sm font-semibold text-teal-700">Show brand names</summary>
+                <label className="mt-3 block text-sm">Filter by brand or maker<input className={field} value={maker} onChange={(e) => setMaker(e.target.value)} /></label>
+                <Table head={['Brand', 'Maker', 'Pack', 'Old listed price', 'Per unit']} rows={res.brands.items.filter((b) => `${b.name} ${b.manufacturer}`.toLowerCase().includes(maker.trim().toLowerCase())).map((b) => [<span>{b.name}{b.compositionMayBeIncomplete && <span className="block text-xs text-amber-800">The dataset lists two ingredients at most: check the strip has no others.</span>}</span>, b.manufacturer, b.packLabel, inr(b.price), inr(b.perUnit)])} />
+                {res.brands.total > res.brands.items.length && <p className="mt-1 text-xs text-slate-500">The filter searches the first {res.brands.items.length} of {res.brands.total}.</p>}
+              </details>
+            )}
           </section>
 
           <section className={card}>
             <h2 className="text-xl text-navy-900">Government price reference</h2>
             {!res.government.ceilings.length && !res.government.retailPrices.length && <p className="mt-2 text-sm text-slate-600">No entry matched in the loaded lists. That does not mean there is no price limit.</p>}
-            {res.government.ceilings.length > 0 && <Table head={['NPPA ceiling (excl. GST)', 'Price', 'Order']} rows={res.government.ceilings.map((c) => [c.name, `${inr(c.price)} / ${c.unit}`, `${c.order}, from ${c.inForce}`])} />}
+            {res.government.ceilings.length > 0 && <Table head={['NPPA ceiling (excl. GST)', 'Price', 'Order']} rows={res.government.ceilings.map((c) => [c.name, `${inr(c.price)} / ${c.unit}`, <span>{c.order}, from {c.inForce} <Badge f={c.freshness} /><span className="block text-xs text-slate-500">{c.verified ? `Checked against ${c.verifiedAgainst}` : 'Not yet checked against the gazette'}</span></span>])} />}
             {res.government.retailPrices.length > 0 && <Table head={['Notified retail price (excl. GST)', 'Applies to', 'Price', 'Order']} rows={res.government.retailPrices.map((r) => [r.composition, r.manufacturer, `${inr(r.price)} / ${r.unit}`, <a className={link} href={r.url} target="_blank" rel="noreferrer">{r.order}</a>])} />}
-            <p className="mt-2 text-xs text-slate-500">Copied from supplied or published lists and not yet verified against the gazette. A notified retail price applies only to the named maker. <a className={link} href="https://nppaipdms.gov.in/NPPA/PharmaSahiDaam/searchMedicine" target="_blank" rel="noreferrer">Check on Pharma Sahi Daam</a>.</p>
+            <p className="mt-2 text-xs text-slate-500">Copied from supplied or published lists. A notified retail price applies only to the named maker. <a className={link} href="https://nppaipdms.gov.in/NPPA/PharmaSahiDaam/searchMedicine" target="_blank" rel="noreferrer">Check on Pharma Sahi Daam</a>.</p>
           </section>
 
           <section className={card}>
@@ -152,9 +169,17 @@ export default function MedicinePage() {
               <label>Units in pack<input required className={field} type="number" min="1" value={quote.packQty} onChange={(e) => setQuote({ ...quote, packQty: e.target.value })} /></label>
               <label>Price, ₹<input required className={field} type="number" min="0.01" step="0.01" value={quote.price} onChange={(e) => setQuote({ ...quote, price: e.target.value })} /></label>
               <label>In stock?<select className={field} value={quote.inStock} onChange={(e) => setQuote({ ...quote, inStock: e.target.value })}><option value="">Not asked</option><option value="yes">Yes</option><option value="no">No</option></select></label>
+              <label>Date you saw it (blank means today)<input className={field} type="date" value={quote.asOf} onChange={(e) => setQuote({ ...quote, asOf: e.target.value })} /></label>
               <button className="w-fit rounded-full bg-navy-900 px-5 py-2 font-semibold text-white">Save quote</button>
             </form>
           </section>
+          {res.history.length > 0 && (
+            <section className={card}>
+              <h2 className="text-xl text-navy-900">Price history</h2>
+              <p className="mt-1 text-sm text-slate-600">Each line is one product from one source. A trend needs at least two dates.</p>
+              <Table head={['Product and source', 'Per unit, by date', 'Change']} rows={res.history.map((h) => [h.label, h.points.map((p) => `${p.date}: ${inr(p.perUnit)}`).join(' → '), h.changePct == null ? 'One date so far' : `${h.changePct > 0 ? '+' : ''}${h.changePct}%`])} />
+            </section>
+          )}
           <p className="text-sm text-slate-600">Information only, not medical advice.</p>
         </div>
       )}

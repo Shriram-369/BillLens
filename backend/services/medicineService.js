@@ -1,10 +1,11 @@
 const mongoose = require('mongoose');
 const Product = require('../models/MedicineProduct');
 const nppa = require('./nppaData');
+const { CURRENT_MAX_PCT } = require('./gst');
 const { normalizeText } = require('../utils/normalize');
 
 const FORMS = { tablet: 'tablet', tablets: 'tablet', tab: 'tablet', capsule: 'capsule', capsules: 'capsule', cap: 'capsule' };
-const GST_EXAMPLES = [5, 12]; // illustrative only; the real GST rate depends on the product
+const GST_EXAMPLES = [0, CURRENT_MAX_PCT]; // nil-rated or the standard rate on medicines
 const strengthRe = /(\d+(?:\.\d+)?)\s*(mg|mcg|gm|g|ml|iu)\b/g;
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 

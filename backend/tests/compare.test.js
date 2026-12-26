@@ -70,3 +70,35 @@ test('release type printed only on the pack label is not lost', () => {
   const plain = k('Abc 500 Tablet', 'strip of 10 tablets');
   for (const [n, p] of [['Abc Plus Tablet', 'strip of 10 tablet er'], ['Abc 500 Tablet', 'strip of 10 Tablet DR'], ['Abc 500XL Tablet', 'strip of 10 tablets'], ['Abc-GSR Tablet', 'strip of 10 tablets'], ['Abccontin Tablet', 'strip of 10 tablets'], ['Abc LB Tablet', 'strip of 10 tablets']]) assert.notEqual(k(n, p), plain, `${n} / ${p}`);
 });
+test('GST allowance is 5% now and 12% for bills dated before 22 Sept 2025', () => {
+  const { maxGstPct } = require('../services/gst');
+  for (const d of ['2026-12-01', '22/09/2025', '22-Sep-2025', 'unreadable', null]) assert.equal(maxGstPct(d), 5, String(d));
+  for (const d of ['2025-09-21', '21/09/2025', '5 Aug 2025', '12.03.24']) assert.equal(maxGstPct(d), 12, d);
+});
+test('a price 7% over the ceiling is above it even with GST', async () => {
+  const r = await compare({ key: key('paracetamol 650mg tablet'), paid: 2.05 * 1.07 * 100, packQty: 100 });
+  assert.equal(r.payingMore.vsCeiling, 'above_with_max_gst');
+});
+test('old prices expire and undated ones never count', () => {
+  const f = require('../services/freshness');
+  const now = Date.UTC(2026, 11, 26), ago = (d) => new Date(now - d * 86400000);
+  assert.deepEqual([0, 30, 31, 90, 91].map((d) => f.of('quote', ago(d), now).status), ['current', 'current', 'ageing', 'ageing', 'expired']);
+  assert.equal(f.of('quote', null, now).usableForSavings, false);
+  assert.equal(f.of('quote', ago(-10), now).usableForSavings, false);
+  assert.equal(f.ofCeiling('01.04.2026', now).status, 'current');
+  assert.equal(f.ofCeiling('01.04.2026', Date.UTC(2027, 3, 1)).status, 'expired');
+});
+test('short-form names are matched only when nothing is left to guess', () => {
+  assert.equal(c.parseGeneric('Telmisartan + Indapamide Tablet (40/1.5 Mg)').key, 'indapamide:1.5mg+telmisartan:40mg|tablet||');
+  assert.equal(c.parseGeneric('Calcium 500mg and Vitamin D3 250IU Tablets IP').key, 'calcium:500mg+cholecalciferol:250iu|tablet||');
+  assert.equal(c.parseGeneric('Metoprolol + Chlorthalidone Tablet (25/6.25 Mg)'), null);
+  assert.equal(c.parseGeneric('A + B Tablet (5 Mg)'), null);
+  assert.notEqual(c.parseGeneric('S(-)Amlodipine Tablets IP 2.5 mg').key, c.parseGeneric('Amlodipine Tablets IP 2.5 mg').key);
+});
+test('a pharmacy feed row needs a real past date', () => {
+  const { feedRow } = require('../services/feed');
+  const r = { composition: 'Paracetamol 650mg Tablet', product: 'P', pharmacy: 'S', channel: 'local', pin: '411001', pack_qty: '15', price: '20', in_stock: 'yes', as_of: '2026-12-20' };
+  const now = Date.UTC(2026, 11, 26);
+  assert.equal(feedRow(r, 'S', now).set.price, 20);
+  for (const bad of [{ as_of: '' }, { as_of: '2027-01-05' }, { price: '0' }, { pack_qty: '1.5' }, { composition: 'something' }]) assert.ok(feedRow({ ...r, ...bad }, 'S', now).error, JSON.stringify(bad));
+});

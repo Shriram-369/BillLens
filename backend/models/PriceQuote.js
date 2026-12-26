@@ -12,5 +12,6 @@ const schema = new mongoose.Schema({
   inStock: { type: Boolean, default: null },
   asOf: { type: Date, default: Date.now },
   source: { type: String, default: 'user' },
+  supplier: { type: String, default: null }, // who authorised a feed
 });
 module.exports = mongoose.models.PriceQuote || mongoose.model('PriceQuote', schema);

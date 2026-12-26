@@ -139,6 +139,13 @@ console.log('E2E passed');
   assert.equal((await (await B(url)).json()).data.nearby.quotes.length, 0, 'quotes are private');
   assert.equal((await B(`/medicines/quotes/${qid}`, { method: 'DELETE' })).status, 404);
   assert.equal((await A('/medicines/compare?key=%7B%24ne%3A1%7D')).status, 400);
+  const post = (asOf, price) => A('/medicines/quotes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key, pharmacy: 'Old Stores', channel: 'local', packQty: 15, price, asOf }) });
+  assert.equal((await post('2999-01-01', 1)).status, 400, 'future date refused');
+  assert.equal((await post('2024-01-01', 0.5)).status, 201);
+  const later = (await (await A(url)).json()).data;
+  assert.equal(later.nearby.quotes.length + 0 >= 1, true);
+  assert.ok(later.cheaper.every((x) => x.source !== 'Brand dataset' && !/Old Stores/.test(x.name)), 'undated and expired prices never count');
+  assert.ok(later.history.some((h) => /Old Stores/.test(h.label)), 'old price stays in history');
   console.log('comparison passed', JSON.stringify({ key, brands: mine.brands.total, jan: mine.janAushadhi.items.length }));
 }
 {

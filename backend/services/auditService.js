@@ -177,7 +177,7 @@ const runDeterministicAudit = (session, billItems) => {
   const arithmeticFindings = checkArithmeticMismatches(billItems, session.totalAmount);
   const duplicateFindings = detectDuplicateCharges(billItems);
   const docFindings = verifyAgainstDischargeSummary(billItems, session.dischargeSummary);
-  const referenceFindings = analyzeReferencePrices(billItems);
+  const referenceFindings = analyzeReferencePrices(billItems, session.billDate);
 
   return [
     ...arithmeticFindings,

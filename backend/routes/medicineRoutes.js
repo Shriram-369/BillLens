@@ -27,7 +27,9 @@ router.post('/quotes', async (req, res, next) => {
     const b = req.body || {}, key = String(b.key || '');
     if (!isKey(key)) return bad(res, 'Choose a composition first.');
     if (b.pin && !/^[1-9]\d{5}$/.test(b.pin)) return bad(res, 'Enter a 6-digit PIN code.');
-    const doc = new Quote({ owner: req.user._id, cmpKey: key, product: String(b.product || c.describeKey(key)).slice(0, 120), pharmacy: String(b.pharmacy || '').trim().slice(0, 120), channel: b.channel, pin: b.pin || null, packQty: b.packQty, price: b.price, inStock: typeof b.inStock === 'boolean' ? b.inStock : null });
+    const asOf = b.asOf ? new Date(b.asOf) : new Date();
+    if (Number.isNaN(asOf.getTime()) || asOf.getTime() > Date.now() + 86400000) return bad(res, 'Enter the date you saw the price. It cannot be in the future.');
+    const doc = new Quote({ asOf, owner: req.user._id, cmpKey: key, product: String(b.product || c.describeKey(key)).slice(0, 120), pharmacy: String(b.pharmacy || '').trim().slice(0, 120), channel: b.channel, pin: b.pin || null, packQty: b.packQty, price: b.price, inStock: typeof b.inStock === 'boolean' ? b.inStock : null });
     if (doc.validateSync()) return bad(res, 'Enter the pharmacy, online or local, pack size and price.');
     await doc.save();
     res.status(201).json({ success: true, data: { id: doc._id } });
