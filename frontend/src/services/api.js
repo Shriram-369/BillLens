@@ -28,7 +28,16 @@ export const auditApi = {
   getFindings: (id) => api.get(`/audits/${id}/findings`),
   generateExplanations: (id, language = 'en') => api.post(`/audits/${id}/explanation`, { language }),
   list: () => api.get('/audits'),
-  suggestMedicines: (q) => api.get('/medicines/suggest', { params: { q } }),
+  suggestMedicines: (q, mode = 'smart') => api.get('/medicines/suggest', { params: { q, mode } }),
+  discoverMedicines: (params) => api.get('/medicines/discover', { params }),
+  getMedicineProfile: (params) => api.get('/medicines/profile', { params }),
+  getMedicineCoverage: () => api.get('/medicines/coverage'),
+  scanMedicinePackage: (formData) =>
+    api.post('/medicines/scan', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    }),
+  requestMedicine: (body) => api.post('/medicines/requests', body),
+  listMedicineRequests: () => api.get('/medicines/requests'),
   searchMedicines: (params) => api.get('/medicines/search', { params }),
   identifyMedicine: (q) => api.get('/medicines/identify', { params: { q } }),
   compareMedicine: (params) => api.get('/medicines/compare', { params }),

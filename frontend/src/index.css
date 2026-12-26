@@ -68,4 +68,8 @@ a, button { transition: background-color .15s, box-shadow .15s, transform .15s, 
 .bg-teal-600 { background-color: #0f766e; }
 
 .text-slate-500, .text-slate-400 { color: #526072; }
-.dark .text-amber-700, .dark .text-amber-800 { color: #fcd34d; }
+.dark .text-amber-700, .dark .text-amber-800, .dark .text-amber-900 { color: #fcd34d; }
+.dark .bg-indigo-50 { background-color: #1e1b4b; }
+.dark .text-indigo-700 { color: #c7d2fe; }
+.dark .bg-rose-50 { background-color: #4c0519; }
+.dark .text-rose-800, .dark .text-rose-900 { color: #fecdd3; }
