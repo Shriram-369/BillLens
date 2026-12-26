@@ -32,8 +32,8 @@ export default function RiskChart({ findings = [], categoryBreakdown = [] }) {
   }));
 
   return (
-    <div className="grid gap-6 lg:grid-cols-2">
-      <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+      <div className="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
         <h3 className="mb-4 text-sm font-semibold text-navy-900">Risk Distribution</h3>
         {riskData.length === 0 ? (
           <p className="py-12 text-center text-xs text-slate-400">No findings to chart.</p>
@@ -43,7 +43,11 @@ export default function RiskChart({ findings = [], categoryBreakdown = [] }) {
               <PieChart>
                 <Pie data={riskData} dataKey="value" nameKey="name" outerRadius={80} label>
                   {riskData.map((entry) => (
-                    <Cell key={entry.name} fill={RISK_COLORS[entry.name]} aria-label={`${entry.name} risk: ${entry.value ?? entry.count ?? ''} findings`} />
+                    <Cell
+                      key={entry.name}
+                      fill={RISK_COLORS[entry.name]}
+                      aria-label={`${entry.name} risk: ${entry.value ?? entry.count ?? ''} findings`}
+                    />
                   ))}
                 </Pie>
                 <Tooltip />
@@ -53,10 +57,8 @@ export default function RiskChart({ findings = [], categoryBreakdown = [] }) {
         )}
       </div>
 
-      <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h3 className="mb-4 text-sm font-semibold text-navy-900">
-          Category-Wise Bill Breakdown (INR)
-        </h3>
+      <div className="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <h3 className="mb-4 text-sm font-semibold text-navy-900">Category-Wise Bill Breakdown (INR)</h3>
         {catData.length === 0 ? (
           <p className="py-12 text-center text-xs text-slate-400">No category data.</p>
         ) : (

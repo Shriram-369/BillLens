@@ -5,7 +5,7 @@ const connectDB = async () => {
 
   if (!uri || uri.includes('YOUR_MONGODB_ATLAS')) {
     console.error(
-      '[CONFIG ERROR] MONGODB_URI is missing or still contains placeholder text. Set it in backend/.env.'
+      '[CONFIG ERROR] MONGODB_URI is missing or still contains placeholder text. Set it in backend/.env.',
     );
     return false;
   }
@@ -17,7 +17,7 @@ const connectDB = async () => {
     console.log(`[DB] MongoDB connected: ${conn.connection.host}`);
     return true;
   } catch (error) {
-    console.error(`[DB ERROR] MongoDB connection failed: ${error.message}`);
+    console.error('[DB ERROR] MongoDB connection failed. Check the database address and credentials.');
     return false;
   }
 };

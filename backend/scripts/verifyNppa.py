@@ -1,5 +1,5 @@
 """Compare the bundled NPPA ceiling prices with an official PDF list and mark the rows that agree.
-Usage: python3 scripts/verifyNppa.py <official.pdf> --label "NPPA list dated dd.mm.yyyy" [--apply]
+Usage: python3 scripts/verifyNppa.py <official.pdf> [more.pdf] --label "NPPA list dated dd.mm.yyyy" [--apply]
 Without --apply nothing changes. Needs pdfplumber (pip install pdfplumber)."""
 import argparse, csv, datetime, json, os, re
 
@@ -27,16 +27,17 @@ def compare(ours, official):
     out = []
     for r in ours:
         found = by.get(key(r['drug'], r['form'], r['unit']), [])
-        same = [o for o in found if abs(o['price'] - r['ceiling']) < 0.005 and norm(o['so']) == norm(r['order'])]
+        # The order column in the official table cites the earlier order being revised, so only the price is compared.
+        same = [o for o in found if abs(o['price'] - r['ceiling']) < 0.005]
         status = 'confirmed' if same else 'differs' if found else 'not_found'
         out.append((r, status, found))
     return out
 
 def main():
-    p = argparse.ArgumentParser(); p.add_argument('pdf'); p.add_argument('--label', required=True); p.add_argument('--apply', action='store_true')
+    p = argparse.ArgumentParser(); p.add_argument('pdf', nargs='+'); p.add_argument('--label', required=True); p.add_argument('--apply', action='store_true')
     a = p.parse_args()
     data = json.load(open(DATA, encoding='utf-8'))
-    official = list(pdf_rows(a.pdf))
+    official = [row for path in a.pdf for row in pdf_rows(path)]
     if not official: raise SystemExit('No price rows could be read from this PDF. Nothing changed.')
     result = compare(data['rows'], official)
     count = {s: sum(1 for _, st, _ in result if st == s) for s in ('confirmed', 'differs', 'not_found')}

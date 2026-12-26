@@ -1,26 +1,27 @@
 const { detectDuplicateCharges } = require('./duplicateService');
 const { analyzeReferencePrices } = require('./referenceService');
-const { tokenOverlapScore } = require('../utils/normalize');
 
-const checkArithmeticMismatches = (billItems, declaredTotal) => {
+const checkArithmeticMismatches = (billItems, declaredTotal, adjustments) => {
   const findings = [];
   let sumOfItems = 0;
   const primary = billItems.find((i) => i.sourceDocumentId)?.sourceDocumentId;
 
   for (const item of billItems) {
-    const qty = Number(item.quantity) || 1;
+    const qty = Number(item.quantity);
     const unit = Number(item.unitPrice) || 0;
     const total = Number(item.totalPrice) || 0;
     // Items are stored primary document first; other documents have their own totals.
     if (!item.sourceDocumentId || String(item.sourceDocumentId) === String(primary)) sumOfItems += total;
 
     const expected = Number((qty * unit).toFixed(2));
-    if (unit > 0 && Math.abs(expected - total) > 1) {
+    // A number that was not read is not a mismatch.
+    if (item.quantity !== null && item.totalPrice !== null && unit > 0 && Math.abs(expected - total) > 1) {
       findings.push({
         itemName: item.itemName,
+        sourceRows: [item],
         category: item.category || 'other',
         findingType: 'arithmetic_mismatch',
-        findingCategoryLabel: 'Confirmed Arithmetic Mismatch',
+        findingCategoryLabel: 'Arithmetic difference to verify',
         description: `Line item calculation mismatch: ${qty} × INR ${unit} equals INR ${expected}, but the billed line total is INR ${total}.`,
         evidence: [
           `Quantity: ${qty}`,
@@ -41,15 +42,21 @@ const checkArithmeticMismatches = (billItems, declaredTotal) => {
     }
   }
 
-  if (declaredTotal > 0 && Math.abs(sumOfItems - declaredTotal) > 5) {
+  // A total that differs only by the discount and tax printed on the bill is not a mismatch.
+  const rec = require('./reconciliation').reconcile(
+    { totalAmount: declaredTotal, adjustments },
+    billItems.filter((i) => !i.sourceDocumentId || String(i.sourceDocumentId) === String(primary)),
+  );
+  if (rec.balanced === false) {
+    sumOfItems = rec.expected;
     findings.push({
       itemName: 'Overall Bill Grand Total',
       category: 'other',
       findingType: 'arithmetic_mismatch',
-      findingCategoryLabel: 'Confirmed Arithmetic Mismatch',
-      description: `Sum of extracted line items (INR ${sumOfItems.toFixed(2)}) differs from the declared bill total (INR ${declaredTotal.toFixed(2)}).`,
+      findingCategoryLabel: 'Arithmetic difference to verify',
+      description: `Reconciled charges (INR ${sumOfItems.toFixed(2)}) differ from the declared bill total (INR ${declaredTotal.toFixed(2)}).`,
       evidence: [
-        `Sum of extracted items: INR ${sumOfItems.toFixed(2)}`,
+        `Expected after adjustments: INR ${sumOfItems.toFixed(2)}`,
         `Declared bill total: INR ${declaredTotal.toFixed(2)}`,
         `Difference: INR ${(declaredTotal - sumOfItems).toFixed(2)}`,
       ],
@@ -94,11 +101,12 @@ const verifyAgainstDischargeSummary = (billItems, dischargeSummary) => {
     }
 
     const pool = [...(categoryMap[item.category] || []), ...allDocsText];
-    const matched = pool.some((entry) => tokenOverlapScore(item.itemName, entry) >= 0.5);
+    const matched = pool.some((entry) => require('./supportMatch').supports(item, entry));
 
     if (!matched) {
       findings.push({
         itemName: item.itemName,
+        sourceRows: [item],
         category: item.category,
         findingType: 'missing_documentation',
         findingCategoryLabel: 'Missing Supporting Documentation',
@@ -166,26 +174,21 @@ const buildFallbackExplanation = (finding) => {
       return {
         aiExplanation:
           'No verified reference price was available for automatic comparison. You can request the hospital tariff sheet if you want to review this charge further.',
-        suggestedQuestions: [
-          `Could you share the itemized breakdown for "${finding.itemName}"?`,
-        ],
+        suggestedQuestions: [`Could you share the itemized breakdown for "${finding.itemName}"?`],
       };
   }
 };
 
 const runDeterministicAudit = (session, billItems) => {
-  const arithmeticFindings = checkArithmeticMismatches(billItems, session.totalAmount);
+  const arithmeticFindings = checkArithmeticMismatches(billItems, session.totalAmount, session.adjustments);
   const duplicateFindings = detectDuplicateCharges(billItems);
   const docFindings = verifyAgainstDischargeSummary(billItems, session.dischargeSummary);
-  const referenceFindings = analyzeReferencePrices(billItems, session.billDate);
+  const referenceFindings = analyzeReferencePrices(billItems, session.billDate, session.isDemo === true);
 
-  return [
-    ...arithmeticFindings,
-    ...duplicateFindings,
-    ...docFindings,
-    ...referenceFindings,
-  ].map((f) => {
-    const fallback = buildFallbackExplanation(f);
+  return [...arithmeticFindings, ...duplicateFindings, ...docFindings, ...referenceFindings].map((f) => {
+    const fallback = ['consumable_markup', 'reference_price_deviation'].includes(f.findingType)
+      ? { aiExplanation: f.description, suggestedQuestions: [f.recommendation] }
+      : buildFallbackExplanation(f);
     return {
       ...f,
       aiExplanation: fallback.aiExplanation,

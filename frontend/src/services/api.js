@@ -1,16 +1,17 @@
 import axios from 'axios';
 
 export const API_URL =
-  import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+  import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
 const api = axios.create({
   baseURL: API_URL,
-  timeout: 120000,
+  timeout: 240000,
   withCredentials: true,
 });
 
 export const auditApi = {
   health: () => api.get('/health'),
+  allowAsk: (id) => api.post(`/audits/${id}/ask-consent`, { askConsent: true }),
   createSession: (aiConsent = false) => api.post('/audits', { aiConsent }),
   createDemoSession: () => api.post('/audits/demo'),
   getSession: (id) => api.get(`/audits/${id}`),
@@ -19,11 +20,11 @@ export const auditApi = {
       headers: { 'Content-Type': 'multipart/form-data' },
       onUploadProgress,
     }),
-  setDocumentType: (id, docId, documentType) => api.patch(`/audits/${id}/documents/${docId}`, { documentType }),
+  setDocumentType: (id, docId, documentType) =>
+    api.patch(`/audits/${id}/documents/${docId}`, { documentType }),
   extractData: (id) => api.post(`/audits/${id}/extract`),
   getExtractedData: (id) => api.get(`/audits/${id}/extracted-data`),
-  updateExtractedData: (id, payload) =>
-    api.put(`/audits/${id}/extracted-data`, payload),
+  updateExtractedData: (id, payload) => api.put(`/audits/${id}/extracted-data`, payload),
   analyzeAudit: (id) => api.post(`/audits/${id}/analyze`),
   getFindings: (id) => api.get(`/audits/${id}/findings`),
   generateExplanations: (id, language = 'en') => api.post(`/audits/${id}/explanation`, { language }),
@@ -49,11 +50,7 @@ export const auditApi = {
   ask: (id, question) => api.post(`/audits/${id}/ask`, { question }),
   generateLetter: (id) => api.post(`/audits/${id}/dispute-letter`),
   downloadLetterPdf: (id, letterText) =>
-    api.post(
-      `/audits/${id}/dispute-letter`,
-      { downloadPdf: true, letterText },
-      { responseType: 'blob' }
-    ),
+    api.post(`/audits/${id}/dispute-letter`, { downloadPdf: true, letterText }, { responseType: 'blob' }),
   getReportDownloadUrl: (id) => `${API_URL}/audits/${id}/report`,
 };
 

@@ -30,6 +30,13 @@ export default function FindingsTable({ findings, onSelect }) {
           {findings.map((f) => (
             <tr
               key={f._id || `${f.itemName}-${f.findingType}`}
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  onSelect(f);
+                }
+              }}
               onClick={() => onSelect(f)}
               className="cursor-pointer transition hover:bg-slate-50"
             >
@@ -40,9 +47,7 @@ export default function FindingsTable({ findings, onSelect }) {
                 </span>
               </td>
               <td className="px-4 py-3 text-slate-600">{formatCategory(f.category)}</td>
-              <td className="px-4 py-3 font-medium text-slate-800">
-                {formatINR(f.hospitalPrice)}
-              </td>
+              <td className="px-4 py-3 font-medium text-slate-800">{formatINR(f.hospitalPrice)}</td>
               <td className="px-4 py-3 text-slate-600">{formatINR(f.referencePrice)}</td>
               <td className="px-4 py-3 text-slate-700">
                 {f.priceDifference !== null ? (
@@ -60,11 +65,9 @@ export default function FindingsTable({ findings, onSelect }) {
                 )}
               </td>
               <td className="px-4 py-3">
-                <RiskBadge level={f.riskLevel} />
+                {f.findingType === 'no_reference_available' ? 'Unchecked' : <RiskBadge level={f.riskLevel} />}
               </td>
-              <td className="px-4 py-3 text-slate-600">
-                {Math.round((f.confidence || 0) * 100)}%
-              </td>
+              <td className="px-4 py-3 text-slate-600">{Math.round((f.confidence || 0) * 100)}%</td>
               <td className="max-w-xs truncate px-4 py-3 text-xs text-slate-600">
                 {f.aiExplanation || f.description}
               </td>

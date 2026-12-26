@@ -1,10 +1,11 @@
-const {
-  structureHospitalBill,
-  structureDischargeSummary,
-} = require('./geminiService');
+const { structureHospitalBill, structureDischargeSummary } = require('./geminiService');
+const { parseLine, totalOf, adjustmentsOf } = require('./billParser');
 
 const fallbackParseHospitalBill = (rawText) => {
-  const lines = rawText.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const lines = rawText
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
 
   const extractField = (regex) => {
     for (const line of lines) {
@@ -15,18 +16,17 @@ const fallbackParseHospitalBill = (rawText) => {
   };
 
   const hospitalName =
-    lines.find((l) => /hospital|clinic|medical|healthcare/i.test(l) && !/^[*=\-]/.test(l)) ||
-    null;
+    lines.find((l) => /hospital|clinic|medical|healthcare/i.test(l) && !/^[*=\-]/.test(l)) || null;
   const patientName = extractField(/patient\s*name\s*[:\-]\s*(.+)/i);
   const billNumber = extractField(/bill\s*(?:no|number|id)\s*[:\-]\s*([^\s|]+)/i);
   const billDate = extractField(/bill\s*date\s*[:\-]\s*([^\s|]+)/i);
-  const totalMatch = extractField(/(?:grand\s*total|total\s*(?:bill\s*)?amount)\s*[:\-]?\s*(?:rs\.?|inr|₹)?\s*(\d[\d,]*(?:\.\d{1,2})?)/i);
-  const totalAmount = totalMatch ? Number(totalMatch.replace(/,/g, '')) : null;
+  const totalAmount = totalOf(lines);
+  const adjustments = adjustmentsOf(lines);
 
   const items = [];
   for (const line of lines) {
     const pipeMatch = line.match(
-      /^(?:\d+\.\s*)?([^|]+)\|\s*Category:\s*([^|]+)\|\s*Qty:\s*(\d+)\s*\|\s*Unit Price:\s*([\d.]+)\s*\|\s*Total:\s*([\d.]+)/i
+      /^(?:\d+\.\s*)?([^|]+)\|\s*Category:\s*([^|]+)\|\s*Qty:\s*(\d+)\s*\|\s*Unit Price:\s*([\d.]+)\s*\|\s*Total:\s*([\d.]+)/i,
     );
     if (pipeMatch) {
       items.push({
@@ -40,31 +40,11 @@ const fallbackParseHospitalBill = (rawText) => {
       });
       continue;
     }
-
-    const rowMatch = line.match(/^(?:\d+[.)]?\s+)?([a-zA-Z][a-zA-Z0-9 ().,+%\/-]{2,80}?)\s+(\d{1,4})\s+(?:rs\.?|inr|₹)?\s*([\d,]+(?:\.\d{1,2})?)\s+(?:rs\.?|inr|₹)?\s*([\d,]+(?:\.\d{1,2})?)$/i);
-    if (rowMatch && !/total|subtotal|tax|discount|amount/i.test(rowMatch[1])) {
-      items.push({ itemName: rowMatch[1].trim(), category: 'other', quantity: Number(rowMatch[2]), unitPrice: Number(rowMatch[3].replace(/,/g, '')), totalPrice: Number(rowMatch[4].replace(/,/g, '')), sourceText: line, confidence: 0.6 });
-      continue;
-    }
-
-    const genericMatch = line.match(/^(?:\d+\.\s*)?([a-zA-Z][a-zA-Z0-9\s()\/-]{2,50})\s+(?:rs\.?|inr|₹)?\s*([\d,]+(?:\.\d{1,2})?)$/i);
-    if (genericMatch && !/total|subtotal|tax|discount|amount/i.test(genericMatch[1])) {
-      const price = Number(genericMatch[2].replace(/,/g, ''));
-      if (price > 0) {
-        items.push({
-          itemName: genericMatch[1].trim(),
-          category: 'other',
-          quantity: null,
-          unitPrice: null,
-          totalPrice: price,
-          sourceText: line,
-          confidence: 0.5,
-        });
-      }
-    }
+    const item = parseLine(line);
+    if (item) items.push(item);
   }
 
-  return { hospitalName, patientName, billNumber, billDate, totalAmount, items };
+  return { hospitalName, patientName, billNumber, billDate, totalAmount, adjustments, items };
 };
 
 const fallbackParseDischargeSummary = (rawText) => {
@@ -76,19 +56,40 @@ const fallbackParseDischargeSummary = (rawText) => {
     otherRelevantInformation: [],
   };
 
-  let current = 'otherRelevantInformation';
-  const lines = rawText.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-
-  for (const line of lines) {
-    if (/^diagnos/i.test(line)) { current = 'diagnoses'; continue; }
-    if (/^procedure/i.test(line)) { current = 'procedures'; continue; }
-    if (/^(diagnostic|test|investigation)/i.test(line)) { current = 'tests'; continue; }
-    if (/^(medicine|medication|drug|rx)/i.test(line)) { current = 'medicines'; continue; }
-    if (/^(other|course|note)/i.test(line)) { current = 'otherRelevantInformation'; continue; }
-
-    if (line.startsWith('-') || line.startsWith('•')) {
-      sections[current].push(line.replace(/^[-•]\s*/, '').trim());
+  const headers = [
+    ['diagnoses', /^(?:diagnosis|diagnoses|final diagnosis|provisional diagnosis)\b/i],
+    ['procedures', /^(?:procedures?(?: performed)?|operations?|surgery)\b/i],
+    ['tests', /^(?:diagnostic(?: tests?| reports?)?(?: performed)?|tests?|investigations?)\b/i],
+    [
+      'medicines',
+      /^(?:medicines?(?: administered\s*\/\s*prescribed| prescribed| administered)?|medications?|drugs?|rx|discharge medications?)\b/i,
+    ],
+    ['otherRelevantInformation', /^(?:other|course|notes?)\b/i],
+  ];
+  let current = null;
+  for (const line of rawText
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean)) {
+    if (
+      /^---|^(?:advice|follow.up|patient|name|phone|address|date|doctor|signature|uhid|age|sex)\b/i.test(line)
+    ) {
+      current = null;
+      continue;
     }
+    const heading = headers.find(([, re]) => re.test(line));
+    if (heading) {
+      current = heading[0];
+      const rest = line.replace(heading[1], '').replace(/^[\s:\-]+/, '');
+      if (rest) sections[current].push(rest);
+      continue;
+    }
+    if (!current || /^[a-z ]{1,25}:$/i.test(line)) {
+      current = null;
+      continue;
+    }
+    const entry = line.replace(/^(?:[-•*]|\d+[.)])\s*/, '').trim();
+    if (entry) sections[current].push(entry);
   }
 
   return sections;
@@ -102,10 +103,19 @@ const extractStructuredBill = async (pageText, { allowAI = false } = {}) => {
   if (allowAI) {
     try {
       const ai = await structureHospitalBill(pageText);
-      if (ai.items.length || !local.items.length) return { data: { ...local, totalAmount: ai.totalAmount ?? local.totalAmount, items: ai.items }, usedFallback: false, warnings };
-      warnings.push('Gemini found no items on a page where the local parser did. Used the local parser; please review all items carefully.');
+      if (ai.items.length || !local.items.length)
+        return {
+          data: { ...local, totalAmount: ai.totalAmount ?? local.totalAmount, items: ai.items },
+          usedFallback: false,
+          warnings,
+        };
+      warnings.push(
+        'Gemini found no items on a page where the local parser did. Used the local parser; please review all items carefully.',
+      );
     } catch (err) {
-      warnings.push(`Gemini structured extraction unavailable (${err.message.slice(0, 120)}). Used the local parser; please review all items carefully.`);
+      warnings.push(
+        `Gemini structured extraction unavailable. Used the local parser; please review all items carefully.`,
+      );
     }
   }
   return { data: local, usedFallback: true, warnings };
@@ -117,7 +127,7 @@ const extractStructuredDischargeSummary = async (rawText, { allowAI = false } = 
     try {
       return { data: await structureDischargeSummary(rawText), usedFallback: false, warnings };
     } catch (err) {
-      warnings.push(`Gemini discharge summary extraction unavailable (${err.message.slice(0, 120)}). Used the local parser.`);
+      warnings.push(`Gemini discharge summary extraction unavailable. Used the local parser.`);
     }
   }
   return { data: fallbackParseDischargeSummary(rawText), usedFallback: true, warnings };

@@ -2,10 +2,21 @@ const { normalizeText } = require('../utils/normalize');
 
 const detectDuplicateCharges = (billItems) => {
   const findings = [];
+  const dateKey = (v) => (v ? String(require('./gst').parseBillDate(v) ?? String(v).trim()) : 'unknown');
   const groups = new Map();
 
   for (const item of billItems) {
-    const key = `${normalizeText(item.itemName)}|${item.unitPrice}|${item.quantity}`;
+    if (!(item.quantity > 0 && item.unitPrice > 0 && item.totalPrice > 0)) continue;
+    const label = item.itemName.toLowerCase().replace(/\s+/g, ' ').trim();
+    const key = JSON.stringify([
+      item.sourceDocumentId,
+      item.category,
+      label,
+      item.unitPrice,
+      item.quantity,
+      item.totalPrice,
+      dateKey(item.serviceDate),
+    ]);
     if (!groups.has(key)) {
       groups.set(key, []);
     }
@@ -13,14 +24,14 @@ const detectDuplicateCharges = (billItems) => {
   }
 
   for (const [, group] of groups.entries()) {
+    // The same charge on different days (room rent, a daily test) is expected, not a duplicate.
+
     if (group.length > 1) {
       const sample = group[0];
-      const sameDate =
-        group.every((g) => g.serviceDate && g.serviceDate === sample.serviceDate) ||
-        group.every((g) => !g.serviceDate);
-
+      const sameDate = !!sample.serviceDate;
       findings.push({
         itemName: sample.itemName,
+        sourceRows: group,
         category: sample.category || 'other',
         findingType: 'duplicate_charge',
         findingCategoryLabel: 'Potential Duplicate',
@@ -29,11 +40,11 @@ const detectDuplicateCharges = (billItems) => {
           `Occurrences found: ${group.length}`,
           `Unit price: INR ${sample.unitPrice}, Quantity: ${sample.quantity}, Line total each: INR ${sample.totalPrice}`,
           sameDate
-            ? 'No distinct service dates were extracted to differentiate the entries.'
-            : 'Entries appear on different or partially specified dates.',
+            ? 'Same service date ' + sample.serviceDate
+            : 'Dates missing. Ask whether these were separate administrations.',
         ],
         riskLevel: 'medium', // a repeat is a question, not proof; confidence below reflects missing dates
-        confidence: sameDate ? 0.6 : 0.75,
+        confidence: sameDate ? 0.8 : 0.55,
         recommendation:
           'Request date-stamped service logs or individual test/pharmacy reports from the hospital to confirm each occurrence was delivered separately.',
         referenceSource: 'Deterministic Duplicate Detection Engine',

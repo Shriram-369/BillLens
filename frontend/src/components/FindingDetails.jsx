@@ -8,12 +8,30 @@ import { Link } from 'react-router-dom';
 import { auditApi } from '../services/api';
 
 const HOW = {
-  duplicate_charge: ['Same item name, quantity and unit price appear more than once.', 'Whether each occurrence was a separate, real service.'],
-  arithmetic_mismatch: ['Quantity × unit price was recalculated and compared with the line total.', 'Discounts or taxes that may explain the difference.'],
-  missing_documentation: ['The item was compared with the discharge summary and other uploaded records.', 'Records you did not upload. Absence here does not prove the service was not given.'],
-  consumable_markup: ['The unit price was compared with a benchmark of the same item and pack size.', 'Brand, MRP and negotiated rates. Benchmarks are indicative, not price ceilings.'],
-  reference_price_deviation: ['The unit price was compared with a matched reference entry.', 'Whether the reference applies to this patient, hospital and date.'],
-  no_reference_available: ['No exact product match was found in the loaded reference data.', 'Everything about price: this is an unverified item, not a problem.'],
+  duplicate_charge: [
+    'Same item name, quantity and unit price appear more than once.',
+    'Whether each occurrence was a separate, real service.',
+  ],
+  arithmetic_mismatch: [
+    'Quantity × unit price was recalculated and compared with the line total.',
+    'Discounts or taxes that may explain the difference.',
+  ],
+  missing_documentation: [
+    'The item was compared with the discharge summary and other uploaded records.',
+    'Records you did not upload. Absence here does not prove the service was not given.',
+  ],
+  consumable_markup: [
+    'The unit price was compared with a benchmark of the same item and pack size.',
+    'Brand, MRP and negotiated rates. Benchmarks are indicative, not price ceilings.',
+  ],
+  reference_price_deviation: [
+    'The unit price was compared with a matched reference entry.',
+    'Whether the reference applies to this patient, hospital and date.',
+  ],
+  no_reference_available: [
+    'No exact product match was found in the loaded reference data.',
+    'Everything about price: this is an unverified item, not a problem.',
+  ],
 };
 
 export default function FindingDetails({ finding, onClose, auditId }) {
@@ -24,8 +42,8 @@ export default function FindingDetails({ finding, onClose, auditId }) {
       <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl xl:pointer-events-auto xl:h-screen xl:max-h-screen xl:w-[34rem] xl:max-w-none xl:rounded-none xl:border-l xl:border-slate-200">
         <div className="flex items-start justify-between gap-4 border-b border-slate-200 pb-4">
           <div>
-            <div className="flex items-center gap-2">
-              <RiskBadge level={finding.riskLevel} />
+            <div className="flex flex-wrap items-center gap-2">
+              {finding.findingType !== 'no_reference_available' && <RiskBadge level={finding.riskLevel} />}
               <span className="rounded bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
                 {finding.findingCategoryLabel}
               </span>
@@ -90,13 +108,31 @@ export default function FindingDetails({ finding, onClose, auditId }) {
                 {finding.sources.map((s, i) => (
                   <li key={i}>
                     <strong>Found in:</strong>{' '}
-                    {s.documentId ? <a className="font-semibold text-teal-700 underline" target="_blank" rel="noreferrer" href={`${auditApi.documentFileUrl(auditId, s.documentId)}${/\.pdf$/i.test(s.documentName) ? `#page=${s.page}` : ''}`}>{s.documentName}, page {s.page}</a> : s.documentName}
+                    {s.documentId ? (
+                      <a
+                        className="font-semibold text-teal-700 underline"
+                        target="_blank"
+                        rel="noreferrer"
+                        href={`${auditApi.documentFileUrl(auditId, s.documentId)}${/\.pdf$/i.test(s.documentName) ? `#page=${s.page}` : ''}`}
+                      >
+                        {s.documentName}, page {s.page}
+                      </a>
+                    ) : (
+                      s.documentName
+                    )}
                     {s.text && <span> · “{s.text}”</span>}
                   </li>
                 ))}
               </ul>
             )}
-            {finding.category === 'medicine' && <Link to={`/medicines?q=${encodeURIComponent(finding.itemName)}`} className="mt-2 inline-block text-xs font-semibold text-teal-700 underline">Compare prices for this medicine</Link>}
+            {finding.category === 'medicine' && (
+              <Link
+                to={`/medicines?q=${encodeURIComponent(finding.itemName)}`}
+                className="mt-2 inline-block text-xs font-semibold text-teal-700 underline"
+              >
+                Compare prices for this medicine
+              </Link>
+            )}
           </div>
 
           <div className="rounded-xl border border-teal-200 bg-teal-50/60 p-4">
@@ -113,9 +149,18 @@ export default function FindingDetails({ finding, onClose, auditId }) {
         {auditId && <EvidencePanel auditId={auditId} findingId={finding._id} />}
         <section className="mt-5 rounded-lg bg-slate-50 p-4 text-sm text-slate-700">
           <h3 className="font-semibold text-slate-900">How this was checked</h3>
-          <p className="mt-1">{(HOW[finding.findingType] || ['A deterministic rule on the extracted bill data.'])[0]}</p>
-          {HOW[finding.findingType] && <p className="mt-1"><b>What we cannot tell:</b> {HOW[finding.findingType][1]}</p>}
-          <p className="mt-1">Risk shows how much a finding deserves a question. Confidence shows how sure the check is. They are separate.</p>
+          <p className="mt-1">
+            {(HOW[finding.findingType] || ['A deterministic rule on the extracted bill data.'])[0]}
+          </p>
+          {HOW[finding.findingType] && (
+            <p className="mt-1">
+              <b>What we cannot tell:</b> {HOW[finding.findingType][1]}
+            </p>
+          )}
+          <p className="mt-1">
+            Risk shows how much a finding deserves a question. Confidence shows how sure the check is. They
+            are separate.
+          </p>
         </section>
       </div>
     </div>

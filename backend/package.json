@@ -5,10 +5,10 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "dev": "nodemon server.js",
+    "dev": "node --watch server.js",
     "import:nppa": "node scripts/buildNppaJson.js",
     "import:medicines": "node scripts/importMedicines.js",
-    "fetch:brands": "sh scripts/fetchBrands.sh",
+    "fetch:brands": "node scripts/fetchBrands.mjs",
     "import:quotes": "node scripts/importQuotes.js",
     "test": "node --test tests/*.test.js"
   },
@@ -23,15 +23,11 @@
     "express-rate-limit": "^7.5.0",
     "helmet": "^8.0.0",
     "jsonwebtoken": "^9.0.2",
-    "mongoose": "^8.7.0",
+    "mongoose": "^9.13.6",
     "multer": "^2.0.0",
-    "pdf-parse": "^1.1.1",
     "pdf-to-img": "^7.0.2",
-    "pdfkit": "^0.15.0",
-    "uuid": "^10.0.0"
-  },
-  "devDependencies": {
-    "nodemon": "^3.1.7"
+    "pdfjs-dist": "^6.4.299",
+    "pdfkit": "^0.15.0"
   },
   "optionalDependencies": {
     "tesseract.js": "^5.1.1"

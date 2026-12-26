@@ -18,11 +18,12 @@ jobs:
       - run: npm ci
       - run: npm audit --omit=dev --audit-level=high
       - run: npm test
+      - run: node tests/bench/run.js && node tests/bench/audit.js
       - name: Load brand data and run the end-to-end test
         run: |
           npm run fetch:brands
           npm run import:medicines -- data/external/updated_indian_medicine_data.csv
-          node server.js & 
+          node server.js &
           for i in $(seq 1 40); do curl -sf http://localhost:5000/api/health/ready && break; sleep 1; done
           node ../tests/e2e.mjs
   frontend:

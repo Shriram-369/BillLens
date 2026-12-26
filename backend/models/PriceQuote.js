@@ -14,4 +14,5 @@ const schema = new mongoose.Schema({
   source: { type: String, default: 'user' },
   supplier: { type: String, default: null }, // who authorised a feed
 });
+schema.index({ cmpKey: 1, owner: 1, asOf: -1, _id: -1 });
 module.exports = mongoose.models.PriceQuote || mongoose.model('PriceQuote', schema);

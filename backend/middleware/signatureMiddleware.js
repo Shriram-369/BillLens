@@ -1,14 +1,32 @@
-const fs = require('fs');
-const SIGS = { 'application/pdf': [0x25, 0x50, 0x44, 0x46], 'image/png': [0x89, 0x50, 0x4e, 0x47], 'image/jpeg': [0xff, 0xd8, 0xff] };
-// Multer trusts the client-declared type. Check the real file header and remove files that don't match.
-module.exports = (req, res, next) => {
-  const files = Object.values(req.files || {}).flat();
-  const bad = files.find((f) => {
-    const head = Buffer.alloc(512), n = fs.readSync(fs.openSync(f.path, 'r'), head, 0, 512, 0);
-    const sig = SIGS[f.mimetype];
-    return sig ? !sig.every((b, i) => head[i] === b) : head.subarray(0, n).includes(0);
-  });
-  if (!bad) return next();
-  files.forEach((f) => fs.unlink(f.path, () => {}));
-  res.status(415).json({ success: false, error: `${bad.originalname} is not a valid ${bad.mimetype} file.` });
+const fs = require('node:fs/promises');
+const magic = {
+  'application/pdf': [37, 80, 68, 70, 45],
+  'image/png': [137, 80, 78, 71, 13, 10, 26, 10],
+  'image/jpeg': [255, 216, 255],
+};
+module.exports = async (req, res, next) => {
+  const files = req.file ? [req.file] : Object.values(req.files || {}).flat();
+  try {
+    for (const f of files) {
+      const handle = await fs.open(f.path, 'r');
+      const buf = Buffer.alloc(512);
+      let n;
+      try {
+        n = (await handle.read(buf)).bytesRead;
+      } finally {
+        await handle.close();
+      }
+      const sig = magic[f.mimetype];
+      if (!n || (sig ? !sig.every((b, i) => buf[i] === b) : buf.subarray(0, n).includes(0))) {
+        await Promise.allSettled(files.map((file) => fs.unlink(file.path)));
+        return res
+          .status(415)
+          .json({ success: false, error: 'The uploaded file does not match its stated format.' });
+      }
+    }
+    next();
+  } catch (e) {
+    await Promise.allSettled(files.map((f) => fs.unlink(f.path)));
+    next(e);
+  }
 };

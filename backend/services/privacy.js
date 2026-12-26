@@ -6,6 +6,9 @@ const { isGeminiConfigured } = require('./geminiClient');
 const documentAiEnabled = () => isGeminiConfigured() && process.env.GEMINI_DOCUMENT_PROCESSING === 'true';
 const aiAllowed = (session) => Boolean(session?.aiConsent) && documentAiEnabled();
 
+// Ask and explanations send extracted lines and findings, never the documents.
+const textAiAllowed = (session) => Boolean(session?.askConsent || session?.aiConsent) && documentAiEnabled();
+
 // Lines that carry identity, not billing or medicine data.
 const ID_LINE = /^\W*(patient(?:'s)?\s*(name|id|no|[:\-])|name\s*[:\-]|mr\.?\s|mrs\.?\s|ms\.?\s|address|phone|mobile|contact|e-?mail|uhid|mrn|ip\s*no|op\s*no|reg(istration)?\s*no|aadhaar|aadhar|abha|pan\s*[:\-]|dob|date of birth|age\s*[:\/\-]|sex\s*[:\-]|gender|guardian|s\/o|d\/o|w\/o|insurance|policy\s*no|tpa)/i;
 const INLINE = [
@@ -23,4 +26,4 @@ const redact = (text, knownNames = []) => {
   return out;
 };
 
-module.exports = { documentAiEnabled, aiAllowed, redact };
+module.exports = { documentAiEnabled, aiAllowed, textAiAllowed, redact };

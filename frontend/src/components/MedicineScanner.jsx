@@ -11,6 +11,13 @@ export default function MedicineScanner({ onSelectKey, onSearchText }) {
   const [barcode, setBarcode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [readText, setReadText] = useState('');
+  React.useEffect(
+    () => () => {
+      if (preview) URL.revokeObjectURL(preview);
+    },
+    [preview],
+  );
   const [scanResult, setScanResult] = useState(null);
 
   const onFilePick = (e) => {
@@ -22,6 +29,11 @@ export default function MedicineScanner({ onSelectKey, onSearchText }) {
       setError('Please choose a JPG or PNG photo of the medicine strip, box, or bottle.');
       return;
     }
+    if (picked.size > 10 * 1024 * 1024) {
+      setError('Choose an image under 10 MB.');
+      return;
+    }
+    setAiConsent(false);
     setFile(picked);
     if (preview) URL.revokeObjectURL(preview);
     setPreview(URL.createObjectURL(picked));
@@ -40,15 +52,18 @@ export default function MedicineScanner({ onSelectKey, onSearchText }) {
     e.preventDefault();
     setError('');
     setScanResult(null);
-    if (!file) { setError('Choose a medicine package photo first.'); return; }
-    if (!aiConsent) { setError('Tick the consent box before sending the photo for reading.'); return; }
+    if (!file) {
+      setError('Choose a medicine package photo first.');
+      return;
+    }
     setBusy(true);
     try {
       const fd = new FormData();
       fd.append('image', file);
-      fd.append('aiConsent', 'true');
+      fd.append('aiConsent', String(aiConsent));
       const r = await auditApi.scanMedicinePackage(fd);
       setScanResult(r.data.data);
+      setReadText(r.data.data.extracted.searchQuery || '');
     } catch (err) {
       setError(err.response?.data?.error || 'Could not read the package photo right now.');
     }
@@ -60,7 +75,9 @@ export default function MedicineScanner({ onSelectKey, onSearchText }) {
     if (!picked) return;
     setError('');
     if (!('BarcodeDetector' in window)) {
-      setError('Automatic barcode reading is not supported in this browser. Type the printed barcode digits below.');
+      setError(
+        'Automatic barcode reading is not supported in this browser. Type the printed barcode digits below.',
+      );
       return;
     }
     try {
@@ -84,19 +101,27 @@ export default function MedicineScanner({ onSelectKey, onSearchText }) {
         <div className="flex items-start justify-between gap-2">
           <div>
             <h2 className="text-lg font-semibold text-navy-900">Scan medicine</h2>
-            <p className="mt-0.5 text-xs text-slate-600">Upload a strip, box, bottle photo, or search by barcode.</p>
+            <p className="mt-0.5 text-xs text-slate-600">
+              Upload a strip, box, bottle photo, or search by barcode.
+            </p>
           </div>
           <div className="flex rounded-lg bg-slate-100 p-0.5 text-xs font-medium">
             <button
               type="button"
-              onClick={() => { setMode('photo'); setError(''); }}
+              onClick={() => {
+                setMode('photo');
+                setError('');
+              }}
               className={`rounded-md px-2.5 py-1 ${mode === 'photo' ? 'bg-white text-navy-900 shadow-sm' : 'text-slate-600'}`}
             >
               Photo
             </button>
             <button
               type="button"
-              onClick={() => { setMode('barcode'); setError(''); }}
+              onClick={() => {
+                setMode('barcode');
+                setError('');
+              }}
               className={`rounded-md px-2.5 py-1 ${mode === 'barcode' ? 'bg-white text-navy-900 shadow-sm' : 'text-slate-600'}`}
             >
               Barcode
@@ -106,15 +131,11 @@ export default function MedicineScanner({ onSelectKey, onSearchText }) {
 
         {mode === 'photo' ? (
           <form onSubmit={scanPhoto} className="mt-4 space-y-3">
-            {!preview ? (
-              <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 px-4 py-6 text-center transition hover:border-teal-600">
-                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-teal-50 text-teal-700">
-                  <Camera className="h-5 w-5" aria-hidden="true" />
-                </div>
-                <span className="mt-2 text-sm font-semibold text-navy-900">Upload strip, box, or bottle photo</span>
-                <span className="mt-0.5 text-xs text-slate-500">JPG or PNG · Camera supported on mobile</span>
+            {!preview && (
+              <label className="flex cursor-pointer justify-center gap-2 rounded-xl border p-2 text-sm font-semibold text-teal-800">
+                <Camera size={18} />
+                Take a photo
                 <input
-                  ref={fileRef}
                   type="file"
                   accept="image/jpeg,image/png"
                   capture="environment"
@@ -122,9 +143,32 @@ export default function MedicineScanner({ onSelectKey, onSearchText }) {
                   className="sr-only"
                 />
               </label>
+            )}
+            {!preview ? (
+              <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 px-4 py-6 text-center transition hover:border-teal-600">
+                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-teal-50 text-teal-700">
+                  <Camera className="h-5 w-5" aria-hidden="true" />
+                </div>
+                <span className="mt-2 text-sm font-semibold text-navy-900">
+                  Upload strip, box, or bottle photo
+                </span>
+                <span className="mt-0.5 text-xs text-slate-500">JPG or PNG · Camera supported on mobile</span>
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept="image/jpeg,image/png"
+
+                  onChange={onFilePick}
+                  className="sr-only"
+                />
+              </label>
             ) : (
               <div className="relative overflow-hidden rounded-xl border border-slate-200 bg-slate-50 p-2">
-                <img src={preview} alt="Selected medicine package" className="mx-auto max-h-36 rounded-lg object-contain" />
+                <img
+                  src={preview}
+                  alt="Selected medicine package"
+                  className="mx-auto max-h-36 rounded-lg object-contain"
+                />
                 <button
                   type="button"
                   onClick={clearPhoto}
@@ -144,7 +188,10 @@ export default function MedicineScanner({ onSelectKey, onSearchText }) {
                 onChange={(e) => setAiConsent(e.target.checked)}
                 className="mt-0.5 h-3.5 w-3.5 rounded border-slate-300 text-teal-700"
               />
-              <span>Send this package image to Gemini Vision to read printed medicine text. Avoid photos showing personal info.</span>
+              <span>
+                Optional · Send this package image to Google Gemini for reading. Leave unchecked for local OCR
+                on the BillLens server. Crop out any personal details.
+              </span>
             </label>
 
             <button
@@ -187,14 +234,25 @@ export default function MedicineScanner({ onSelectKey, onSearchText }) {
             <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100">
               <Camera className="h-3.5 w-3.5" aria-hidden="true" />
               Read barcode from photo (browser support required)
-              <input type="file" accept="image/*" capture="environment" onChange={detectBarcodeFromFile} className="sr-only" />
+              <input
+                type="file"
+                accept="image/*"
+                capture="environment"
+                onChange={detectBarcodeFromFile}
+                className="sr-only"
+              />
             </label>
-            <p className="text-[11px] text-slate-500">Barcode lookup matches entries where a GTIN/EAN barcode has been recorded in the catalog.</p>
+            <p className="text-[11px] text-slate-500">
+              Barcode lookup matches entries where a GTIN/EAN barcode has been recorded in the catalog.
+            </p>
           </div>
         )}
 
         {error && (
-          <p role="alert" className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+          <p
+            role="alert"
+            className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700"
+          >
             {error}
           </p>
         )}
@@ -213,16 +271,63 @@ export default function MedicineScanner({ onSelectKey, onSearchText }) {
               </span>
             </div>
             <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-slate-700">
-              {scanResult.extracted.brandName && <div><dt className="text-slate-500">Brand</dt><dd className="font-medium">{scanResult.extracted.brandName}</dd></div>}
-              {scanResult.extracted.genericName && <div><dt className="text-slate-500">Generic</dt><dd className="font-medium">{scanResult.extracted.genericName}</dd></div>}
-              {scanResult.extracted.composition && <div className="col-span-2"><dt className="text-slate-500">Composition</dt><dd className="font-medium">{scanResult.extracted.composition}</dd></div>}
-              {scanResult.extracted.manufacturer && <div><dt className="text-slate-500">Manufacturer</dt><dd className="font-medium">{scanResult.extracted.manufacturer}</dd></div>}
-              {scanResult.extracted.dosageForm && <div><dt className="text-slate-500">Form</dt><dd className="font-medium capitalize">{scanResult.extracted.dosageForm}</dd></div>}
+              {scanResult.extracted.brandName && (
+                <div>
+                  <dt className="text-slate-500">Brand</dt>
+                  <dd className="font-medium">{scanResult.extracted.brandName}</dd>
+                </div>
+              )}
+              {scanResult.extracted.genericName && (
+                <div>
+                  <dt className="text-slate-500">Generic</dt>
+                  <dd className="font-medium">{scanResult.extracted.genericName}</dd>
+                </div>
+              )}
+              {scanResult.extracted.composition && (
+                <div className="col-span-2">
+                  <dt className="text-slate-500">Composition</dt>
+                  <dd className="font-medium">{scanResult.extracted.composition}</dd>
+                </div>
+              )}
+              {scanResult.extracted.manufacturer && (
+                <div>
+                  <dt className="text-slate-500">Manufacturer</dt>
+                  <dd className="font-medium">{scanResult.extracted.manufacturer}</dd>
+                </div>
+              )}
+              {scanResult.extracted.dosageForm && (
+                <div>
+                  <dt className="text-slate-500">Form</dt>
+                  <dd className="font-medium capitalize">{scanResult.extracted.dosageForm}</dd>
+                </div>
+              )}
+              {scanResult.extracted.releaseType && (
+                <div>
+                  <dt>Release</dt>
+                  <dd>{scanResult.extracted.releaseType}</dd>
+                </div>
+              )}
             </dl>
+            <label className="mt-3 block">
+              Check or edit the search text
+              <input
+                value={readText}
+                className="mt-1 w-full rounded border p-2"
+                onChange={(e) => setReadText(e.target.value)}
+              />
+            </label>
+            <button
+              type="button"
+              className="mt-2 font-semibold text-teal-700 underline"
+              disabled={!readText.trim()}
+              onClick={() => onSearchText(readText.trim())}
+            >
+              Search edited text
+            </button>
             {scanResult.extracted.notes && (
               <p className="mt-1.5 text-amber-800">{scanResult.extracted.notes}</p>
             )}
-            {scanResult.matches?.length > 0 ? (
+            {scanResult.matches?.length > 0 && readText === scanResult.extracted.searchQuery ? (
               <div className="mt-3 space-y-1.5">
                 <p className="font-semibold text-navy-900">Possible matches — select one to open profile:</p>
                 {scanResult.matches.slice(0, 4).map((m) => (
@@ -233,22 +338,15 @@ export default function MedicineScanner({ onSelectKey, onSearchText }) {
                     className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-left transition hover:border-teal-600"
                   >
                     <span className="block font-semibold text-navy-900">{m.title}</span>
-                    <span className="block text-[11px] text-slate-500">{m.dosageForm} · matched via {m.matchedVia}</span>
+                    <span className="block text-[11px] text-slate-500">
+                      {m.dosageForm} · matched via {m.matchedVia}
+                    </span>
                   </button>
                 ))}
               </div>
             ) : (
               <div className="mt-2">
-                <p className="text-slate-600">No exact catalog match found automatically.</p>
-                {scanResult.extracted.searchQuery && (
-                  <button
-                    type="button"
-                    onClick={() => onSearchText(scanResult.extracted.searchQuery)}
-                    className="mt-1.5 font-semibold text-teal-700 underline"
-                  >
-                    Search catalog for “{scanResult.extracted.searchQuery}”
-                  </button>
-                )}
+                <p className="text-slate-600">Check the text above and try a shorter search if needed.</p>
               </div>
             )}
             <p className="mt-2 text-[10px] text-slate-500">{scanResult.disclaimer}</p>

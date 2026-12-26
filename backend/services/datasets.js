@@ -40,6 +40,14 @@ const ceilingKey = (r) => {
 };
 const ceilings = once(() => nppa.load().rows.map((r) => ({ ...r, key: ceilingKey(r) })));
 
+// Earlier ceilings, for history only. The date is inferred from the yearly revision percentages (see data/source/HISTORY_SOURCES.md).
+const OLD_CEILING_DATE = '2024-04-01';
+const olderCeilings = once(() => csvObjects(data('source', `nppa_ceiling_${OLD_CEILING_DATE}.csv`)).map((r) => {
+  const row = { drug: r.drug, form: r.form, unitKind: r.unit.replace(/^1\s*/, '').toLowerCase(), ceiling: Number(r.ceiling) };
+  return { ...row, key: ceilingKey(row) };
+}));
+const BRAND_PRICES_AS_OF = '2022-11';
+
 const kendraData = once(() => gz(data('kendras.json.gz')));
 const pinPoints = once(() => gz(data('pinPoints.json.gz')));
 const km = (a, b) => { const r = (d) => (d * Math.PI) / 180; const h = Math.sin(r(b[0] - a[0]) / 2) ** 2 + Math.cos(r(a[0])) * Math.cos(r(b[0])) * Math.sin(r(b[1] - a[1]) / 2) ** 2; return 12742 * Math.asin(Math.sqrt(h)); };
@@ -54,4 +62,4 @@ const nearbyKendras = (pin, limit = 8, radius = 50) => {
   return { kendras: near.slice(0, limit), pinKnown: known, radiusKm: radius, asOf, source };
 };
 
-module.exports = { JA_DATE, janAushadhi, janHistory, retailPrices, ceilings, nearbyKendras, distanceKm };
+module.exports = { BRAND_PRICES_AS_OF, OLD_CEILING_DATE, olderCeilings, JA_DATE, janAushadhi, janHistory, retailPrices, ceilings, nearbyKendras, distanceKm };

@@ -1,89 +1,71 @@
-# BillLens — AI-Powered Medical Bill Auditing System
+# BillLens | Audit release candidate 1
 
-> **Don't Just Pay Your Medical Bill. Understand It.**
+BillLens helps families check an Indian hospital bill against the supporting documents from the same visit. Start with a charge, open its original page and take a precise question to the billing desk. A finding is a request for clarification. The software cannot establish fraud, determine medical necessity or approve a medicine substitution.
 
-BillLens is a full-stack MERN prototype that helps patients and families review hospital bills for potential duplicate charges, arithmetic mismatches, missing supporting documentation, and indicative consumable price deviations.
+## Run locally
 
-## AI reading and privacy
-| Page type | Read by |
-|---|---|
-| Digital PDF page | `pdf-parse`, on your server |
-| Scanned PDF page, photo | Gemini Vision, only if enabled and consented |
-| Fallback | Tesseract (optional dependency; `TESSERACT_ENABLED=false` turns it off) |
+Use Node.js 24, npm and MongoDB 7. From the extracted BillLens folder run the following once.
 
-Nothing from a document goes to Google unless **both** `GEMINI_DOCUMENT_PROCESSING=true` is set and the person ticks the box for that audit. Text sent is stripped of identity lines (best effort, not a guarantee). **Images are sent whole.** The API call is sent inline; the Files API is not used.
+    node setup.mjs
 
-Before enabling it, read the current [Gemini API terms](https://ai.google.dev/gemini-api/terms):
-- Unpaid use: Google may use content to improve products, human reviewers may read it, and you are told not to submit sensitive or personal information. Use only synthetic documents there.
-- Paid use: prompts are not used to improve products, but are logged for a limited period.
-- The terms bar use in clinical practice or to provide medical advice. Get advice on how this applies to your product.
+This runs `npm ci` in both apps, writes a random local signing secret and defaults to `mongodb://127.0.0.1:27017/billlens`. It preserves existing environment files. Start MongoDB locally or set `MONGODB_URI` in `backend/.env`. Keep the same database and JWT secret if upgrading an existing install. Back up the existing database before upgrading.
 
-Indian law (DPDP Act) obligations are not covered by this code.
+Start each service in its own terminal from the project root.
 
-## Review before audit
-Every line keeps its document, page and printed text. Lines that fail quantity × unit price, are handwritten or uncertain, or have missing numbers must be confirmed. Every medicine read from a prescription or note must be confirmed, however it was read. The server refuses to run the audit (HTTP 409) until then.
+    npm --prefix backend run dev
 
-## Medicine comparison
-Two products are compared only if every ingredient, strength, form (tablet or capsule) and release type match (`services/composition.js`). Anything not fully understood is left out. No substitution is ever approved.
+    npm --prefix frontend run dev
 
-| Data | Contents | Limits |
-|---|---|---|
-| Jan Aushadhi MRP list, 21 Dec 2026 | 2,453 products | Not every name can be matched automatically. Copied from a public GitHub project that mirrors the PMBI list |
-| NPPA ceiling prices | 935 rows | Not verified against the gazette |
-| NPPA notified retail prices | 68 rows from 3 notifications (31 Jul, 27 Aug, 2 Nov 2026) | Transcribed from the NPPA PDFs by an AI tool: **check before relying**. Far from complete |
-| Kendra list, 12 Oct 2026 | All-state PMBJP lists, via a public GitHub mirror | Operator names removed. No stock data |
-| PIN code points | From the `indiapins` Python package | Distances are approximate. Check the licence before distributing |
-| Brand products (~254k) | junioralive/Indian-Medicine-Dataset (MIT) | Old listing prices, origin of prices unclear. Most rows list at most two ingredients |
+Open [BillLens](http://localhost:5173), create a test account and choose **Analyze your bill**. Check [API readiness](http://localhost:5000/api/health/ready) if sign-in fails. Use localhost for both services. Gemini, Cloudinary and the extra brand import are optional.
 
-Online and local prices come only from quotes users record, or a feed a pharmacy agrees to share (`npm run import:quotes -- feed.csv`). Pharmacy sites are linked, not scraped.
+## Try the four PDFs together
 
-### Load the brand data (once, and again after this version)
-    cd backend
-    npm run fetch:brands
-    npm run import:medicines -- data/external/updated_indian_medicine_data.csv   # needs MONGODB_URI
+1. Select all four files in `examples/` in the same upload. A PIN is optional. Use `411001` to exercise the directory.
+2. Choose the hospital bill as the primary document. Verify the bill date, amounts, document types and supporting notes. Set the paracetamol line to 10 individual tablets. For a synthetic MRP test, enter 90 per billed cannula pack. Review any highlighted items.
+3. Run the audit. Expect six final lines, a subtotal of INR 11,630, discount of INR 130, and a printed and calculated total of INR 11,500. The separate INR 20 receipt stays outside the calculation.
+4. Expand the estimate. The estimate is INR 9,700 and the increase is INR 1,800. MRI alone increased by INR 1,500. Review the repeated blood count and the MRI missing from the supporting note.
+5. Ask BillLens `MRI Brain Plain`. A line lookup works locally. Open the evidence, download the PDF and edit the clarification letter. Use Profile to reopen or delete the audit.
 
-Without this step, Jan Aushadhi, NPPA and Kendra results still work; brand names do not.
+The separate **Try a sample bill** button uses the original demonstration. Only that built-in audit can use the simulated rates in `referencePrices.json`. Re-extraction replaces edits when it succeeds. If you change a document type, run extraction again.
 
-## Prerequisites
-- Node.js 22.13 or newer
-- MongoDB Atlas connection string
-- Google Gemini API key with billing enabled (optional; see "AI reading and privacy")
-- Cloudinary credentials (optional — local temp storage used if omitted)
+## How the review works
 
-## 1. Backend Setup
-```bash
-cd backend
-npm install
-cp .env.example .env
-# Edit .env with your MONGODB_URI and GEMINI_API_KEY
-npm run dev
-```
+- Digital PDF pages go through PDF.js. Scans use local Tesseract with the included English model. A document can contain both. The defaults allow 10 files of 10 MB each, 150 pages per PDF and 15 image pages per PDF for OCR. Split larger or slow jobs. Check every extraction notice.
+- Review is required before analysis. Typed notes remain editable. Confirm uncertain amounts, OCR and AI medicine readings against the originals. Enter one supporting item per line. Leave medicine units blank to skip a price check. Confirm tablets or capsules individually, even when the hospital charged by strip.
+- Only the selected final bill and manual rows count. Audit other receipts by selecting them in Review and re-running. Estimates use exact grouped charge names. Missing or renamed items remain unmatched. The printed estimate total comes from extraction.
+- Reconciliation uses integer paise and a one-rupee rounding tolerance. When the unadjusted subtotal fits better, the UI flags that tax and discounts may already be included. Duplicate candidates require the same document, description, category, quantities, amounts and service date or both dates missing. Repeated treatment can be legitimate.
+- A missing note, missing benchmark and price difference are distinct outcomes. The risk labels rank questions for review. Confidence values are rule or reader estimates, not calibrated probabilities.
+- Review writes use an owner-scoped database lease. The web client sends the review revision. A stale tab receives HTTP 409 and must reload. Existing ObjectId links and public session UUIDs both work.
 
-Verify backend health at `http://localhost:5000/api/health`.
+## Medicine Intelligence
 
-## 2. Frontend Setup
-```bash
-cd frontend
-npm install
-cp .env.example .env
-npm run dev
-```
+Search by brand, ingredient, common alias, chemical name, strength or composition. Scan a label or enter a barcode. Check and edit the extracted text before selecting a profile. Search works with the supplied data. Full profiles, uses, barcodes and regulatory checks have partial coverage.
 
-Open `http://localhost:5173`.
+The optional historical Indian brand index expands search. Review the [source notes](docs/DATA.md) and licence before distribution. Run these commands from the project root.
 
-## 3. End-to-End Hackathon Demo Flow
-1. Click **Analyze Your Bill** on the landing page.
-2. Upload your own PDF/JPG/PNG medical documents, or click **Try Synthetic Demo Bill** to load the bundled synthetic hospital bill and discharge summary (`backend/data/demo/`).
-3. Review and edit the extracted line items on `/audit/:id/review`.
-4. Click **Run Medical Bill Audit** to execute the deterministic rule engine + Gemini plain-language explanations.
-5. Inspect the dashboard charts, filter findings by risk level, click any row for evidence, download the **PDF Audit Report**, and open the **Clarification Letter Generator** to edit and export a polite hospital inquiry letter.
+    npm --prefix backend run fetch:brands
+    npm --prefix backend run import:medicines -- data/external/updated_indian_medicine_data.csv
 
-## Important Disclaimer
-This project is an automated preliminary billing review prototype built for demonstration. The sample bills and `referencePrices.json` are synthetic demonstration data; the medicine price datasets are described above and are unverified. Findings require verification with the hospital and do not constitute legal determinations of fraud or overcharging.
+Restart the API after import. The importer upserts by a stable product key. Legacy imports without that key need a duplicate review in staging before reimport. There is no need to clear the database.
 
-## Price age, history and checks
-- **Savings** use only dated prices: a Jan Aushadhi list up to 180 days old, or a shop price up to 90 days old. Brand dataset prices are undated and never count. These limits are in `backend/services/freshness.js`.
-- **History:** keep each new PMBI list in `backend/data/source/janaushadhi_product_mrp_list_YYYY-MM-DD.csv`; the newest is current, older ones show as history.
-- **Re-import brands after upgrading**, because ingredient naming rules changed: `npm run import:medicines -- data/external/updated_indian_medicine_data.csv`
-- **Pharmacy feed** (only from a pharmacy that has agreed in writing): `npm run import:quotes -- feed.csv --supplier "Name" --dry-run`, then without `--dry-run`.
-- **Check NPPA ceilings** against an official PDF: `python3 scripts/verifyNppa.py list.pdf --label "NPPA list dated dd.mm.yyyy"`, review `nppa-verification.csv`, then add `--apply`.
+**Pharmacy prices** come from private quotes and authorised feeds. An outlet address never establishes stock. A lower local quote must be in stock when recorded, no more than seven days old and within the same PIN or about 15 km between PIN centres. Prices may change and delivery fees are excluded. The bill compares the cost of enough whole packs for each line. Differences across rows should not be added together as guaranteed savings. Confirm alternatives with a pharmacist or prescriber.
+
+To test an authorised feed, use the header in `docs/quotes-template.csv`. Validate before importing. Omit `--dry-run` to write validated rows.
+
+    npm --prefix backend run import:quotes -- ../docs/quotes-template.csv --supplier "Provider name" --dry-run
+
+## Optional AI and storage
+
+Leave `GEMINI_DOCUMENT_PROCESSING=false` for local processing. To enable AI, configure a server-side `GEMINI_API_KEY`, set the switch to true, and choose models available to your account using `GEMINI_MODEL` and `GEMINI_VISION_MODEL`. Restart the API. Test with synthetic documents. Organisation approval, suitable data handling terms and user consent are essential before transmitting sensitive records.
+
+Document consent is per audit. Gemini can receive unredacted images and partially redacted text, and can assist with extraction, explanations and letters. Text-only consent on the results page covers questions and explanations. The package scanner has a separate opt-in. Redaction cannot guarantee anonymity. No Google key belongs in frontend code. Cloudinary is an independent operator choice and uses authenticated assets. See [deployment and retention](docs/DEPLOY.md).
+
+## Verify
+
+    npm --prefix backend test
+    npm --prefix frontend test
+    node backend/tests/bench/run.js
+    node backend/tests/bench/audit.js
+    npm --prefix frontend run build
+
+Use an isolated test database and a local API on port 5000 with AI and Cloudinary off for `node tests/e2e.mjs`. The integration suite creates synthetic accounts and data. The fixture results establish regression coverage only. Real patient deployment still requires human validation on representative redacted records, current regional references, privacy controls and operational testing.

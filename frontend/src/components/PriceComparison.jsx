@@ -1,14 +1,5 @@
 import React from 'react';
-import {
-  ResponsiveContainer,
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  Tooltip,
-  Legend,
-  CartesianGrid,
-} from 'recharts';
+import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, Legend, CartesianGrid } from 'recharts';
 
 export default function PriceComparison({ findings = [] }) {
   const comparable = findings
@@ -16,7 +7,7 @@ export default function PriceComparison({ findings = [] }) {
       (f) =>
         ['consumable_markup', 'reference_price_deviation'].includes(f.findingType) &&
         f.hospitalPrice !== null &&
-        f.referencePrice !== null
+        f.referencePrice !== null,
     )
     .map((f) => ({
       name: f.itemName.length > 20 ? `${f.itemName.slice(0, 20)}...` : f.itemName,
@@ -27,7 +18,7 @@ export default function PriceComparison({ findings = [] }) {
   if (comparable.length === 0) return null;
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+    <div className="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-sm font-semibold text-navy-900">
           Hospital Charge vs. Indicative Reference Benchmark (INR)

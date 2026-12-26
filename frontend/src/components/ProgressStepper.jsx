@@ -1,23 +1,27 @@
 import React from 'react';
 import { Check } from 'lucide-react';
 
-const STEPS = ['Upload Documents', 'Review Extracted Data', 'Audit Results', 'Clarification Letter'];
+const STEPS = ['Upload', 'Review', 'Results', 'Letter'];
 
 export default function ProgressStepper({ currentStep = 0 }) {
   return (
-    <div className="mb-8 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+    <div className="steps mb-8 flex items-center justify-between">
       {STEPS.map((label, idx) => {
         const done = idx < currentStep;
         const active = idx === currentStep;
         return (
-          <div key={label} className="flex items-center gap-2.5">
+          <div
+            key={label}
+            aria-current={active ? 'step' : undefined}
+            className="flex flex-col items-center gap-2 sm:flex-row"
+          >
             <div
               className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold ${
                 done
                   ? 'bg-teal-600 text-white'
                   : active
-                  ? 'bg-navy-900 text-white'
-                  : 'bg-slate-100 text-slate-400'
+                    ? 'bg-navy-900 text-white'
+                    : 'bg-slate-100 text-slate-400'
               }`}
             >
               {done ? <Check className="h-4 w-4" /> : idx + 1}

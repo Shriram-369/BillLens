@@ -2,15 +2,7 @@ import { BadgeCheck } from 'lucide-react';
 import AnnotatedSample from '../components/AnnotatedSample';
 import React from 'react';
 import { Link } from 'react-router-dom';
-import {
-  FileSearch,
-  CopyCheck,
-  Scale,
-  FileText,
-  Lock,
-  ArrowRight,
-  CheckCircle2,
-} from 'lucide-react';
+import { FileSearch, CopyCheck, Scale, FileText, Lock, ArrowRight, CheckCircle2 } from 'lucide-react';
 
 export default function LandingPage() {
   return (
@@ -25,18 +17,30 @@ export default function LandingPage() {
               Your medical bill deserves a <em className="text-teal-700">second look.</em>
             </h1>
             <p className="mt-5 max-w-xl text-lg leading-relaxed text-slate-600">
-              Upload a hospital bill. BillLens finds repeated charges, items missing from your records and prices worth questioning, then tells you what to ask, in plain language.
+              Upload a hospital bill. BillLens finds repeated charges, items missing from your records and
+              prices worth questioning, then tells you what to ask, in plain language.
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-4">
-              <Link to="/analyze" className="lift inline-flex items-center gap-2 rounded-full bg-navy-900 px-7 py-3.5 text-sm font-semibold text-white shadow-sm">
+              <Link
+                to="/analyze"
+                className="lift inline-flex items-center gap-2 rounded-full bg-navy-900 px-7 py-3.5 text-sm font-semibold text-white shadow-sm"
+              >
                 Analyze Your Bill <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
-              <a href="#how-it-works" className="inline-flex items-center rounded-full border border-slate-300 bg-white px-7 py-3.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">How It Works</a>
+              <a
+                href="#how-it-works"
+                className="inline-flex items-center rounded-full border border-slate-300 bg-white px-7 py-3.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                How It Works
+              </a>
+              <Link className="text-sm font-semibold text-teal-700 hover:underline" to="/medicines">
+                Find a medicine
+              </Link>
             </div>
             <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm text-slate-600">
               <li>Never accuses, only flags to verify</li>
               <li>Every price shows its source</li>
-              <li>Hindi and Marathi explanations</li>
+              <li>Optional Hindi and Marathi explanations</li>
             </ul>
           </div>
           <AnnotatedSample />
@@ -88,7 +92,7 @@ export default function LandingPage() {
               {
                 step: '01',
                 title: 'Upload & Extract',
-                desc: 'Upload your hospital bill and discharge summary (PDF, JPG, or PNG). OCR and Gemini extract structured line items.',
+                desc: 'Upload your hospital bill and discharge summary (PDF, JPG, or PNG). Review the extracted charges before starting the audit. Gemini is optional.',
               },
               {
                 step: '02',
@@ -122,11 +126,16 @@ export default function LandingPage() {
           <div className="mt-5 grid gap-4 text-sm text-slate-300 sm:grid-cols-2">
             <div className="flex items-start gap-2.5">
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-teal-400" />
-              <span>Uploaded documents are processed privately and temporary files are removed after extraction.</span>
+              <span>
+                Originals are retained for evidence under the server’s retention settings. Delete your audit
+                to remove stored records.
+              </span>
             </div>
             <div className="flex items-start gap-2.5">
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-teal-400" />
-              <span>BillLens never accuses hospitals of fraud — every finding is framed for polite verification.</span>
+              <span>
+                BillLens never accuses hospitals of fraud — every finding is framed for polite verification.
+              </span>
             </div>
           </div>
         </div>

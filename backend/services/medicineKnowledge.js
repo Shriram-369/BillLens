@@ -7,7 +7,8 @@ const OFFICIAL_PORTALS = {
     name: 'CDSCO Approved Drugs Database',
     url: 'https://www.cdscoonline.gov.in/CDSCO/cdscoDrugs/',
     jurisdiction: 'India',
-    description: 'Central Drugs Standard Control Organisation database with approval info, composition, indication and manufacturer.',
+    description:
+      'Central Drugs Standard Control Organisation database with approval info, composition, indication and manufacturer.',
   },
   cdscoNewDrugs: {
     name: 'CDSCO Approved New Drugs',
@@ -19,7 +20,8 @@ const OFFICIAL_PORTALS = {
     name: 'US FDA Drugs@FDA',
     url: 'https://www.fda.gov/drugs/drug-approvals-and-databases/about-drugsfda',
     jurisdiction: 'USA',
-    description: 'US Food and Drug Administration database of approved drug products (for reference only; not Indian approval).',
+    description:
+      'US Food and Drug Administration database of approved drug products (for reference only; not Indian approval).',
   },
   pharmaSahiDaam: {
     name: 'NPPA Pharma Sahi Daam',
@@ -35,7 +37,8 @@ const OFFICIAL_PORTALS = {
   },
 };
 
-const SOURCE_NOTE = 'Curated general educational summary — not a substitute for the printed package insert or medical advice.';
+const SOURCE_NOTE =
+  'Curated general educational summary — not a substitute for the printed package insert or medical advice.';
 
 // Keyed by canonical sorted salt names joined with '+' (matching composition.canonicalSalt).
 const KNOWLEDGE = {
@@ -68,12 +71,14 @@ const KNOWLEDGE = {
       'Enzyme-inducing medicines (e.g., some anti-seizure drugs) may alter liver risk.',
     ],
     storage: 'Store below 30°C in a dry place, away from direct sunlight and out of reach of children.',
-    prescriptionRequired: 'Commonly OTC at standard strengths; verify pack label and strength with a pharmacist.',
+    prescriptionRequired:
+      'Commonly OTC at standard strengths; verify pack label and strength with a pharmacist.',
   },
   'amoxicillin+clavulanic acid': {
     displayName: 'Amoxicillin + Clavulanic Acid',
     genericName: 'Amoxicillin + Clavulanic Acid',
-    chemicalName: '(2S,5R,6R)-6-[[(2R)-2-amino-2-(4-hydroxyphenyl)acetyl]amino]-3,3-dimethyl-7-oxo-4-thia-1-azabicyclo[3.2.0]heptane-2-carboxylic acid / potassium clavulanate',
+    chemicalName:
+      '(2S,5R,6R)-6-[[(2R)-2-amino-2-(4-hydroxyphenyl)acetyl]amino]-3,3-dimethyl-7-oxo-4-thia-1-azabicyclo[3.2.0]heptane-2-carboxylic acid / potassium clavulanate',
     aliases: ['amoxyclav', 'amoxiclav', 'co-amoxiclav', 'augmentin salt', 'amoxy clav'],
     exampleBrands: ['Augmentin', 'Moxikind-CV', 'Clavam', 'Amoxyclav 625'],
     category: 'Antibiotic combination',
@@ -98,13 +103,16 @@ const KNOWLEDGE = {
       'Methotrexate and allopurinol (may increase side effects).',
       'Oral typhoid vaccine or certain medicines affected by gut flora.',
     ],
-    storage: 'Store in a cool, dry place below 25°C. Keep tablets in their original moisture-proof blister strip.',
-    prescriptionRequired: 'Prescription required (antibiotic — Schedule H / H1 depending on product; check pack label).',
+    storage:
+      'Store in a cool, dry place below 25°C. Keep tablets in their original moisture-proof blister strip.',
+    prescriptionRequired:
+      'Prescription required (antibiotic — Schedule H / H1 depending on product; check pack label).',
   },
   amoxicillin: {
     displayName: 'Amoxicillin',
     genericName: 'Amoxicillin',
-    chemicalName: '(2S,5R,6R)-6-[[(2R)-2-amino-2-(4-hydroxyphenyl)acetyl]amino]-3,3-dimethyl-7-oxo-4-thia-1-azabicyclo[3.2.0]heptane-2-carboxylic acid',
+    chemicalName:
+      '(2S,5R,6R)-6-[[(2R)-2-amino-2-(4-hydroxyphenyl)acetyl]amino]-3,3-dimethyl-7-oxo-4-thia-1-azabicyclo[3.2.0]heptane-2-carboxylic acid',
     aliases: ['amoxycillin', 'amoxy', 'amox'],
     exampleBrands: ['Mox', 'Novamox', 'Amoxil'],
     category: 'Penicillin antibiotic',
@@ -156,7 +164,8 @@ const KNOWLEDGE = {
   atorvastatin: {
     displayName: 'Atorvastatin',
     genericName: 'Atorvastatin',
-    chemicalName: '(3R,5R)-7-[2-(4-fluorophenyl)-3-phenyl-4-(phenylcarbamoyl)-5-propan-2-ylpyrrol-1-yl]-3,5-dihydroxyheptanoic acid',
+    chemicalName:
+      '(3R,5R)-7-[2-(4-fluorophenyl)-3-phenyl-4-(phenylcarbamoyl)-5-propan-2-ylpyrrol-1-yl]-3,5-dihydroxyheptanoic acid',
     aliases: ['atorva', 'statin', 'lipitor salt'],
     exampleBrands: ['Atorva', 'Lipitor', 'Storvas', 'Tonact'],
     category: 'Cholesterol management (Statin)',
@@ -184,7 +193,8 @@ const KNOWLEDGE = {
   rosuvastatin: {
     displayName: 'Rosuvastatin',
     genericName: 'Rosuvastatin',
-    chemicalName: '(E,3R,5S)-7-[4-(4-fluorophenyl)-2-[methyl(methylsulfonyl)amino]-6-propan-2-ylpyrimidin-5-yl]-3,5-dihydroxyhept-6-enoic acid',
+    chemicalName:
+      '(E,3R,5S)-7-[4-(4-fluorophenyl)-2-[methyl(methylsulfonyl)amino]-6-propan-2-ylpyrimidin-5-yl]-3,5-dihydroxyhept-6-enoic acid',
     aliases: ['rosuva', 'rosuvas', 'crestor salt'],
     exampleBrands: ['Rosuvas', 'Rozavel', 'Crestor'],
     category: 'Cholesterol management (Statin)',
@@ -198,7 +208,11 @@ const KNOWLEDGE = {
       'Report unusual muscle pain or weakness to your doctor.',
       'Not recommended during pregnancy or breastfeeding.',
     ],
-    interactions: ['Warfarin', 'Antacids containing aluminium/magnesium', 'Ciclosporin and certain antivirals'],
+    interactions: [
+      'Warfarin',
+      'Antacids containing aluminium/magnesium',
+      'Ciclosporin and certain antivirals',
+    ],
     storage: 'Store below 30°C away from moisture.',
     prescriptionRequired: 'Prescription required (check pack label).',
   },
@@ -229,7 +243,8 @@ const KNOWLEDGE = {
   'domperidone+pantoprazole': {
     displayName: 'Pantoprazole + Domperidone',
     genericName: 'Pantoprazole + Domperidone',
-    chemicalName: 'Pantoprazole sodium / 5-chloro-1-[1-[3-(2-oxo-3H-benzimidazol-1-yl)propyl]piperidin-4-yl]-3H-benzimidazol-2-one',
+    chemicalName:
+      'Pantoprazole sodium / 5-chloro-1-[1-[3-(2-oxo-3H-benzimidazol-1-yl)propyl]piperidin-4-yl]-3H-benzimidazol-2-one',
     aliases: ['pan d', 'pan-d', 'pantop d', 'pantocid d'],
     exampleBrands: ['Pan-D', 'Pantop-D SR', 'Pantocid-D'],
     category: 'Acid reflux · Nausea relief',
@@ -243,7 +258,10 @@ const KNOWLEDGE = {
       'Check SR/sustained-release vs plain formulation carefully.',
       'Domperidone should be used cautiously in patients with heart rhythm conditions.',
     ],
-    interactions: ['Medicines that prolong the QT interval', 'Strong CYP3A4 inhibitors (e.g., ketoconazole, erythromycin)'],
+    interactions: [
+      'Medicines that prolong the QT interval',
+      'Strong CYP3A4 inhibitors (e.g., ketoconazole, erythromycin)',
+    ],
     storage: 'Store below 25°C in a dry place away from light.',
     prescriptionRequired: 'Prescription required (check pack label).',
   },
@@ -265,7 +283,8 @@ const KNOWLEDGE = {
   azithromycin: {
     displayName: 'Azithromycin',
     genericName: 'Azithromycin',
-    chemicalName: '(2R,3S,4R,5R,8R,10R,11R,12S,13S,14R)-11-[(2S,3R,4S,6R)-4-(dimethylamino)-3-hydroxy-6-methyloxan-2-yl]oxy-2-ethyl-3,4,10-trihydroxy-13-[(2R,4R,5S,6S)-5-hydroxy-4-methoxy-4,6-dimethyloxan-2-yl]oxy-3,5,6,8,10,12,14-heptamethyl-1-oxa-6-azacyclopentadecan-15-one',
+    chemicalName:
+      '(2R,3S,4R,5R,8R,10R,11R,12S,13S,14R)-11-[(2S,3R,4S,6R)-4-(dimethylamino)-3-hydroxy-6-methyloxan-2-yl]oxy-2-ethyl-3,4,10-trihydroxy-13-[(2R,4R,5S,6S)-5-hydroxy-4-methoxy-4,6-dimethyloxan-2-yl]oxy-3,5,6,8,10,12,14-heptamethyl-1-oxa-6-azacyclopentadecan-15-one',
     aliases: ['azithro', 'azee', 'azithral', 'zithromax'],
     exampleBrands: ['Azithral', 'Azee', 'Zithromax'],
     category: 'Macrolide antibiotic',
@@ -280,7 +299,11 @@ const KNOWLEDGE = {
       'Take only when prescribed by a doctor — unnecessary use drives antibiotic resistance.',
       'Inform your doctor if you have heart rhythm problems or liver disease.',
     ],
-    interactions: ['Antacids (separate dosing times)', 'Warfarin', 'Drugs affecting heart rhythm (QT prolongation)'],
+    interactions: [
+      'Antacids (separate dosing times)',
+      'Warfarin',
+      'Drugs affecting heart rhythm (QT prolongation)',
+    ],
     storage: 'Store below 30°C in a dry place.',
     prescriptionRequired: 'Prescription required (antibiotic; check pack label).',
   },
@@ -295,7 +318,10 @@ const KNOWLEDGE = {
     defaultKey: 'cetirizine:10mg|tablet||',
     uses: ['Relief of sneezing, runny nose, itchy eyes, and hives caused by allergies.'],
     sideEffects: ['Mild drowsiness (in some people)', 'Dry mouth', 'Fatigue'],
-    warnings: ['Use caution when driving until you know how it affects you.', 'Dose adjustment may be needed in kidney impairment.'],
+    warnings: [
+      'Use caution when driving until you know how it affects you.',
+      'Dose adjustment may be needed in kidney impairment.',
+    ],
     interactions: ['Alcohol and other sedating medicines may increase drowsiness.'],
     storage: 'Store below 30°C in a dry place.',
     prescriptionRequired: 'Verify prescription status on the printed pack label.',
@@ -311,7 +337,10 @@ const KNOWLEDGE = {
     defaultKey: 'levocetirizine:5mg|tablet||',
     uses: ['Relief of allergic rhinitis symptoms (sneezing, itchy/watery eyes) and chronic hives.'],
     sideEffects: ['Drowsiness or fatigue', 'Dry mouth', 'Headache'],
-    warnings: ['May impair alertness; avoid combining with alcohol.', 'Ask a doctor if you have reduced kidney function.'],
+    warnings: [
+      'May impair alertness; avoid combining with alcohol.',
+      'Ask a doctor if you have reduced kidney function.',
+    ],
     interactions: ['Sedatives, CNS depressants, and alcohol.'],
     storage: 'Store below 30°C away from moisture.',
     prescriptionRequired: 'Verify prescription status on the printed pack label.',
@@ -327,7 +356,9 @@ const KNOWLEDGE = {
     defaultKey: 'levocetirizine:5mg+montelukast:10mg|tablet||',
     uses: ['Management of allergic rhinitis symptoms and related airway inflammation when prescribed.'],
     sideEffects: ['Drowsiness', 'Headache', 'Dry mouth'],
-    warnings: ['Report unusual mood changes, vivid dreams, or sleep disturbances (associated with montelukast).'],
+    warnings: [
+      'Report unusual mood changes, vivid dreams, or sleep disturbances (associated with montelukast).',
+    ],
     interactions: ['Alcohol and sedating medicines', 'Enzyme inducers such as phenobarbital or rifampicin'],
     storage: 'Store below 25–30°C in original light-resistant blister.',
     prescriptionRequired: 'Prescription required (check pack label).',
@@ -335,7 +366,8 @@ const KNOWLEDGE = {
   amlodipine: {
     displayName: 'Amlodipine',
     genericName: 'Amlodipine',
-    chemicalName: '3-O-ethyl 5-O-methyl 2-(2-aminoethoxymethyl)-4-(2-chlorophenyl)-6-methyl-1,4-dihydropyridine-3,5-dicarboxylate',
+    chemicalName:
+      '3-O-ethyl 5-O-methyl 2-(2-aminoethoxymethyl)-4-(2-chlorophenyl)-6-methyl-1,4-dihydropyridine-3,5-dicarboxylate',
     aliases: ['amlo', 'amlokind', 'amlong', 'norvasc'],
     exampleBrands: ['Amlokind', 'Amlong', 'Stamlo'],
     category: 'Blood pressure (Calcium channel blocker)',
@@ -343,15 +375,23 @@ const KNOWLEDGE = {
     defaultKey: 'amlodipine:5mg|tablet||',
     uses: ['Treatment of high blood pressure (hypertension) and certain types of chest pain (angina).'],
     sideEffects: ['Ankle or foot swelling (oedema)', 'Flushing or warmth', 'Dizziness or headache'],
-    warnings: ['Do not stop suddenly without consulting your doctor.', 'Note: Amlodipine and S-Amlodipine are NOT the same strength/product.'],
-    interactions: ['Strong CYP3A4 inhibitors', 'Other blood pressure lowering medicines', 'High-dose simvastatin'],
+    warnings: [
+      'Do not stop suddenly without consulting your doctor.',
+      'Note: Amlodipine and S-Amlodipine are NOT the same strength/product.',
+    ],
+    interactions: [
+      'Strong CYP3A4 inhibitors',
+      'Other blood pressure lowering medicines',
+      'High-dose simvastatin',
+    ],
     storage: 'Store below 30°C in a dry place protected from light.',
     prescriptionRequired: 'Prescription required (check pack label).',
   },
   telmisartan: {
     displayName: 'Telmisartan',
     genericName: 'Telmisartan',
-    chemicalName: '2-[4-[[4-methyl-6-(1-methylbenzimidazol-2-yl)-2-propylbenzimidazol-1-yl]methyl]phenyl]benzoic acid',
+    chemicalName:
+      '2-[4-[[4-methyl-6-(1-methylbenzimidazol-2-yl)-2-propylbenzimidazol-1-yl]methyl]phenyl]benzoic acid',
     aliases: ['telma', 'telvas', 'telsar', 'arb'],
     exampleBrands: ['Telma', 'Telvas', 'Telsar'],
     category: 'Blood pressure (ARB)',
@@ -359,7 +399,10 @@ const KNOWLEDGE = {
     defaultKey: 'telmisartan:40mg|tablet||',
     uses: ['Treatment of high blood pressure and cardiovascular risk reduction in eligible adults.'],
     sideEffects: ['Dizziness when standing up', 'Fatigue', 'Occasional rise in blood potassium'],
-    warnings: ['Do NOT use during pregnancy.', 'Regular monitoring of kidney function and potassium may be advised.'],
+    warnings: [
+      'Do NOT use during pregnancy.',
+      'Regular monitoring of kidney function and potassium may be advised.',
+    ],
     interactions: ['Potassium supplements or potassium-sparing diuretics', 'NSAID painkillers', 'Lithium'],
     storage: 'Store in the original blister strip (sensitive to moisture).',
     prescriptionRequired: 'Prescription required (check pack label).',
@@ -372,14 +415,20 @@ const KNOWLEDGE = {
     exampleBrands: ['Thyronorm', 'Eltroxin', 'Thyrox'],
     category: 'Thyroid hormone replacement',
     route: 'Oral',
-    defaultKey: 'levothyroxine:50mcg|tablet||',
+    defaultKey: 'levothyroxine:0.05mg|tablet||',
     uses: ['Replaces thyroid hormone in hypothyroidism (underactive thyroid).'],
-    sideEffects: ['Usually few side effects at the right dose.', 'Palpitations, sweating, or tremor if dose is too high.'],
+    sideEffects: [
+      'Usually few side effects at the right dose.',
+      'Palpitations, sweating, or tremor if dose is too high.',
+    ],
     warnings: [
       'Narrow therapeutic index medicine: small differences between brands can change lab levels. Do NOT switch brands without consulting your doctor.',
       'Usually taken on an empty stomach with plain water.',
     ],
-    interactions: ['Calcium, iron supplements, and antacids (separate by at least 4 hours)', 'Coffee and soy products may reduce absorption'],
+    interactions: [
+      'Calcium, iron supplements, and antacids (separate by at least 4 hours)',
+      'Coffee and soy products may reduce absorption',
+    ],
     storage: 'Store below 25°C in a tightly closed bottle/strip away from moisture and light.',
     prescriptionRequired: 'Prescription required (check pack label).',
   },
@@ -392,12 +441,22 @@ const KNOWLEDGE = {
     category: 'Antiplatelet · Pain/Fever (dose-dependent)',
     route: 'Oral',
     defaultKey: 'aspirin:75mg|tablet||',
-    uses: ['Low doses are prescribed for cardiovascular prevention (antiplatelet); higher doses are used for pain or fever.'],
+    uses: [
+      'Low doses are prescribed for cardiovascular prevention (antiplatelet); higher doses are used for pain or fever.',
+    ],
     sideEffects: ['Stomach irritation or heartburn', 'Increased bruising or bleeding risk'],
-    warnings: ['Avoid in children/teens with viral illness (Reye syndrome risk).', 'Tell your doctor before any dental or surgical procedure.'],
-    interactions: ['Other NSAIDs (ibuprofen, diclofenac)', 'Blood thinners (warfarin, clopidogrel)', 'Steroids'],
+    warnings: [
+      'Avoid in children/teens with viral illness (Reye syndrome risk).',
+      'Tell your doctor before any dental or surgical procedure.',
+    ],
+    interactions: [
+      'Other NSAIDs (ibuprofen, diclofenac)',
+      'Blood thinners (warfarin, clopidogrel)',
+      'Steroids',
+    ],
     storage: 'Store below 25–30°C in a dry place.',
-    prescriptionRequired: 'Depends on strength and intended use; follow doctor advice for daily low-dose use.',
+    prescriptionRequired:
+      'Depends on strength and intended use; follow doctor advice for daily low-dose use.',
   },
   ibuprofen: {
     displayName: 'Ibuprofen',
@@ -410,7 +469,10 @@ const KNOWLEDGE = {
     defaultKey: 'ibuprofen:400mg|tablet||',
     uses: ['Relief of mild to moderate pain, inflammation, swelling, and fever.'],
     sideEffects: ['Stomach upset or acidity', 'Nausea', 'Dizziness'],
-    warnings: ['Take with food or milk to reduce stomach irritation.', 'Use caution in kidney disease, stomach ulcers, heart disease, or pregnancy.'],
+    warnings: [
+      'Take with food or milk to reduce stomach irritation.',
+      'Use caution in kidney disease, stomach ulcers, heart disease, or pregnancy.',
+    ],
     interactions: ['Blood thinners and aspirin', 'Blood pressure medicines (ACE/ARB/diuretics)', 'Lithium'],
     storage: 'Store below 30°C in a dry place.',
     prescriptionRequired: 'Verify pack label for prescription status and strength.',
@@ -423,9 +485,14 @@ const KNOWLEDGE = {
     exampleBrands: ['Voveran', 'Dynapar'],
     category: 'Pain · Inflammation (NSAID)',
     route: 'Oral',
-    uses: ['Relief of inflammatory pain such as joint pain, sprains, or musculoskeletal pain when prescribed.'],
+    uses: [
+      'Relief of inflammatory pain such as joint pain, sprains, or musculoskeletal pain when prescribed.',
+    ],
     sideEffects: ['Acidity or stomach discomfort', 'Nausea', 'Headache'],
-    warnings: ['Diclofenac sodium and diclofenac potassium are different salts — verify the exact pack.', 'Use the lowest effective dose for the shortest time advised by a doctor.'],
+    warnings: [
+      'Diclofenac sodium and diclofenac potassium are different salts — verify the exact pack.',
+      'Use the lowest effective dose for the shortest time advised by a doctor.',
+    ],
     interactions: ['Blood thinners', 'Other NSAIDs', 'Blood pressure medicines'],
     storage: 'Store below 30°C away from moisture.',
     prescriptionRequired: 'Prescription required for most oral strengths in India (check pack label).',
@@ -433,15 +500,21 @@ const KNOWLEDGE = {
   'aceclofenac+paracetamol': {
     displayName: 'Aceclofenac + Paracetamol',
     genericName: 'Aceclofenac + Paracetamol',
-    chemicalName: '2-[2-[2-[(2,6-dichlorophenyl)amino]phenyl]acetyl]oxyacetic acid / N-(4-hydroxyphenyl)acetamide',
+    chemicalName:
+      '2-[2-[2-[(2,6-dichlorophenyl)amino]phenyl]acetyl]oxyacetic acid / N-(4-hydroxyphenyl)acetamide',
     aliases: ['zerodol p', 'hifenac p', 'aceclo para'],
     exampleBrands: ['Zerodol-P', 'Hifenac-P', 'Aldigesic-P'],
     category: 'Pain · Inflammation combination',
     route: 'Oral',
     defaultKey: 'aceclofenac:100mg+paracetamol:325mg|tablet||',
-    uses: ['Short-term relief of pain, swelling, and stiffness in conditions like arthritis, dental, or back pain when prescribed.'],
+    uses: [
+      'Short-term relief of pain, swelling, and stiffness in conditions like arthritis, dental, or back pain when prescribed.',
+    ],
     sideEffects: ['Stomach upset or acidity', 'Nausea', 'Dizziness'],
-    warnings: ['Contains paracetamol — avoid taking extra paracetamol products alongside.', 'Contains an NSAID — take after food and consult a doctor if you have ulcers, kidney, heart, or liver issues.'],
+    warnings: [
+      'Contains paracetamol — avoid taking extra paracetamol products alongside.',
+      'Contains an NSAID — take after food and consult a doctor if you have ulcers, kidney, heart, or liver issues.',
+    ],
     interactions: ['Other NSAIDs or paracetamol products', 'Blood thinners', 'Blood pressure medicines'],
     storage: 'Store below 30°C in a dry place.',
     prescriptionRequired: 'Prescription required (check pack label).',
@@ -471,8 +544,13 @@ const KNOWLEDGE = {
     category: 'Vitamin D supplement',
     route: 'Oral',
     uses: ['Prevention and treatment of vitamin D deficiency and support of bone health.'],
-    sideEffects: ['Generally well tolerated at recommended doses.', 'Excessive doses can cause high calcium levels (nausea, thirst, weakness).'],
-    warnings: ['High-dose weekly/monthly packs (e.g., 60,000 IU) are NOT meant to be taken daily unless specifically directed by a doctor.'],
+    sideEffects: [
+      'Generally well tolerated at recommended doses.',
+      'Excessive doses can cause high calcium levels (nausea, thirst, weakness).',
+    ],
+    warnings: [
+      'High-dose weekly/monthly packs (e.g., 60,000 IU) are NOT meant to be taken daily unless specifically directed by a doctor.',
+    ],
     interactions: ['Thiazide diuretics', 'Certain anti-seizure medicines or steroids'],
     storage: 'Store below 25°C away from heat and direct light.',
     prescriptionRequired: 'Varies by strength (high-dose 60,000 IU should follow medical advice).',
@@ -500,10 +578,18 @@ const KNOWLEDGE = {
     exampleBrands: ['Betaloc', 'Metolar', 'Metpure-XL'],
     category: 'Heart rate · Blood pressure (Beta-blocker)',
     route: 'Oral',
-    uses: ['Treatment of high blood pressure, angina, heart rate control, or heart failure (formulation-specific).'],
+    uses: [
+      'Treatment of high blood pressure, angina, heart rate control, or heart failure (formulation-specific).',
+    ],
     sideEffects: ['Tiredness', 'Slow heart rate', 'Cold hands or feet', 'Dizziness'],
-    warnings: ['Do NOT merge succinate (ER/XL) and tartrate (plain) salts — they behave differently.', 'Do not stop taking abruptly without doctor supervision.'],
-    interactions: ['Other heart-rate lowering medicines (verapamil, diltiazem)', 'Insulin/diabetes medicines (may mask low blood sugar signs)'],
+    warnings: [
+      'Do NOT merge succinate (ER/XL) and tartrate (plain) salts — they behave differently.',
+      'Do not stop taking abruptly without doctor supervision.',
+    ],
+    interactions: [
+      'Other heart-rate lowering medicines (verapamil, diltiazem)',
+      'Insulin/diabetes medicines (may mask low blood sugar signs)',
+    ],
     storage: 'Store below 30°C in a dry place.',
     prescriptionRequired: 'Prescription required (check pack label).',
   },
@@ -516,10 +602,18 @@ const KNOWLEDGE = {
     category: 'Blood thinner (Antiplatelet)',
     route: 'Oral',
     defaultKey: 'clopidogrel:75mg|tablet||',
-    uses: ['Helps prevent blood clots in patients with heart disease, recent stents, or stroke risk when prescribed.'],
+    uses: [
+      'Helps prevent blood clots in patients with heart disease, recent stents, or stroke risk when prescribed.',
+    ],
     sideEffects: ['Easier bruising', 'Minor bleeding (e.g., gums, nose)', 'Indigestion'],
-    warnings: ['Do NOT stop without consulting your cardiologist/doctor.', 'Seek urgent care for severe or unusual bleeding.'],
-    interactions: ['Omeprazole/esomeprazole (can reduce clopidogrel activation — discuss PPI choice with doctor)', 'NSAIDs and anticoagulants'],
+    warnings: [
+      'Do NOT stop without consulting your cardiologist/doctor.',
+      'Seek urgent care for severe or unusual bleeding.',
+    ],
+    interactions: [
+      'Omeprazole/esomeprazole (can reduce clopidogrel activation — discuss PPI choice with doctor)',
+      'NSAIDs and anticoagulants',
+    ],
     storage: 'Store below 30°C in a dry place.',
     prescriptionRequired: 'Prescription required (check pack label).',
   },
@@ -533,7 +627,9 @@ const KNOWLEDGE = {
     route: 'Oral',
     uses: ['Supports dietary calcium and vitamin D intake for bone health.'],
     sideEffects: ['Constipation', 'Gas or bloating'],
-    warnings: ['Take separately from levothyroxine, iron, and certain antibiotics (space doses by 2–4 hours).'],
+    warnings: [
+      'Take separately from levothyroxine, iron, and certain antibiotics (space doses by 2–4 hours).',
+    ],
     interactions: ['Levothyroxine', 'Tetracycline/fluoroquinolone antibiotics', 'Iron supplements'],
     storage: 'Store below 30°C in a dry place.',
     prescriptionRequired: 'Verify pack label and dosage with a pharmacist or doctor.',
@@ -561,10 +657,16 @@ const KNOWLEDGE = {
     exampleBrands: ['Lasix'],
     category: 'Loop diuretic (Fluid removal)',
     route: 'Oral',
-    uses: ['Helps remove excess fluid (oedema) and manage certain blood pressure conditions when prescribed.'],
+    uses: [
+      'Helps remove excess fluid (oedema) and manage certain blood pressure conditions when prescribed.',
+    ],
     sideEffects: ['Increased urination', 'Dizziness', 'Electrolyte changes (e.g., low potassium)'],
     warnings: ['Avoid dehydration; monitor electrolytes and kidney function as advised by your doctor.'],
-    interactions: ['Lithium', 'Aminoglycoside antibiotics', 'Digoxin (low potassium increases toxicity risk)'],
+    interactions: [
+      'Lithium',
+      'Aminoglycoside antibiotics',
+      'Digoxin (low potassium increases toxicity risk)',
+    ],
     storage: 'Store below 30°C protected from light.',
     prescriptionRequired: 'Prescription required (check pack label).',
   },
@@ -579,7 +681,10 @@ const KNOWLEDGE = {
     defaultKey: 'ciprofloxacin:500mg|tablet||',
     uses: ['Prescription antibiotic for specific bacterial infections. Not for viral illnesses.'],
     sideEffects: ['Nausea', 'Diarrhoea', 'Headache or dizziness'],
-    warnings: ['Stop and consult a doctor promptly if you develop tendon pain/swelling or numbness/tingling.', 'Avoid dairy/calcium/antacids at the exact same time as the dose.'],
+    warnings: [
+      'Stop and consult a doctor promptly if you develop tendon pain/swelling or numbness/tingling.',
+      'Avoid dairy/calcium/antacids at the exact same time as the dose.',
+    ],
     interactions: ['Calcium, iron, magnesium/aluminium antacids', 'Warfarin', 'Theophylline'],
     storage: 'Store below 30°C in a dry place.',
     prescriptionRequired: 'Prescription required (Schedule H1 antibiotic in India; check pack label).',
@@ -594,8 +699,15 @@ const KNOWLEDGE = {
     route: 'Oral',
     uses: ['Management of depression and certain anxiety disorders under medical supervision.'],
     sideEffects: ['Nausea', 'Sleep changes', 'Headache', 'Dry mouth'],
-    warnings: ['Do NOT stop abruptly — taper only with your doctor.', 'Seek immediate help for worsening mood or unusual agitation.'],
-    interactions: ['MAOIs, linezolid, tramadol (serotonin syndrome risk)', 'NSAIDs/anticoagulants (bleeding risk)', 'Drugs affecting QT interval'],
+    warnings: [
+      'Do NOT stop abruptly — taper only with your doctor.',
+      'Seek immediate help for worsening mood or unusual agitation.',
+    ],
+    interactions: [
+      'MAOIs, linezolid, tramadol (serotonin syndrome risk)',
+      'NSAIDs/anticoagulants (bleeding risk)',
+      'Drugs affecting QT interval',
+    ],
     storage: 'Store below 30°C in a dry place.',
     prescriptionRequired: 'Prescription required (check pack label).',
   },
@@ -632,7 +744,8 @@ const KNOWLEDGE = {
   fexofenadine: {
     displayName: 'Fexofenadine',
     genericName: 'Fexofenadine',
-    chemicalName: '2-[4-[1-hydroxy-4-[4-(hydroxydiphenylmethyl)piperidin-1-yl]butyl]phenyl]-2-methylpropanoic acid',
+    chemicalName:
+      '2-[4-[1-hydroxy-4-[4-(hydroxydiphenylmethyl)piperidin-1-yl]butyl]phenyl]-2-methylpropanoic acid',
     aliases: ['allegra', 'fexo', 'non-drowsy allergy'],
     exampleBrands: ['Allegra'],
     category: 'Allergy relief (Non-sedating antihistamine)',
@@ -649,7 +762,13 @@ const KNOWLEDGE = {
 // Build sorted salt key from a cmpKey like "clavulanic acid:125mg+amoxicillin:500mg|tablet||"
 const saltKeyOf = (cmpKey) => {
   if (!cmpKey) return '';
-  return cmpKey.split('|')[0].split('+').map((p) => p.split(':')[0].trim()).filter(Boolean).sort().join('+');
+  return cmpKey
+    .split('|')[0]
+    .split('+')
+    .map((p) => p.split(':')[0].trim())
+    .filter(Boolean)
+    .sort()
+    .join('+');
 };
 
 // Exact lookup by cmpKey or single/multi-salt key.
@@ -661,7 +780,9 @@ const getKnowledge = (cmpKey) => {
 
 // Search curated knowledge entries by brand, generic, chemical name, alias, or use.
 const searchKnowledge = (query) => {
-  const q = String(query || '').toLowerCase().trim();
+  const q = String(query || '')
+    .toLowerCase()
+    .trim();
   if (q.length < 2) return [];
   const tokens = q.split(/\s+/).filter(Boolean);
   const results = [];
@@ -669,22 +790,28 @@ const searchKnowledge = (query) => {
     const fields = [
       { via: 'generic name', text: entry.genericName },
       { via: 'chemical name', text: entry.chemicalName },
-      ...entry.aliases.map((a) => ({ via: 'alias', text: a })),
       ...entry.exampleBrands.map((b) => ({ via: 'brand', text: b })),
+      ...entry.aliases.map((a) => ({ via: 'alias', text: a })),
       { via: 'category', text: entry.category },
     ];
     let best = null;
     for (const f of fields) {
       const fl = String(f.text || '').toLowerCase();
       if (!fl) continue;
-      if (fl === q) { best = { via: f.via, value: f.text, score: 100 }; break; }
-      if (fl.startsWith(q)) { best = !best || best.score < 85 ? { via: f.via, value: f.text, score: 85 } : best; }
-      else if (fl.includes(q)) { best = !best || best.score < 70 ? { via: f.via, value: f.text, score: 70 } : best; }
-      else if (tokens.length > 1 && tokens.every((t) => fl.includes(t))) {
+      if (fl === q) {
+        best = { via: f.via, value: f.text, score: 100 };
+        break;
+      }
+      if (fl.startsWith(q)) {
+        best = !best || best.score < 85 ? { via: f.via, value: f.text, score: 85 } : best;
+      } else if (fl.includes(q)) {
+        best = !best || best.score < 70 ? { via: f.via, value: f.text, score: 70 } : best;
+      } else if (tokens.length > 1 && tokens.every((t) => fl.includes(t))) {
         best = !best || best.score < 60 ? { via: f.via, value: f.text, score: 60 } : best;
       }
     }
-    if (best) results.push({ saltKey, entry, matchedVia: best.via, matchedValue: best.value, score: best.score });
+    if (best)
+      results.push({ saltKey, entry, matchedVia: best.via, matchedValue: best.value, score: best.score });
   }
   return results.sort((a, b) => b.score - a.score);
 };
@@ -702,7 +829,8 @@ const baselineRegulatoryRecords = ({ genericName, manufacturer = null }) => [
     sourceName: OFFICIAL_PORTALS.cdscoDrugs.name,
     sourceUrl: OFFICIAL_PORTALS.cdscoDrugs.url,
     verificationStatus: 'not_found',
-    notes: 'No verified CDSCO record is loaded locally for this entry. Absence from published central new-drug lists does NOT prove a medicine is unapproved — many products are licensed via state authorities or under older approvals.',
+    notes:
+      'No verified CDSCO record is loaded locally for this entry. Absence from published central new-drug lists does NOT prove a medicine is unapproved — many products are licensed via state authorities or under older approvals.',
     verifiedAt: null,
   },
   {
@@ -726,7 +854,7 @@ const FEATURED_EXAMPLES = [
   'paracetamol:650mg|tablet||',
   'amoxicillin:500mg+clavulanic acid:125mg|tablet||',
   'metformin:500mg|tablet||',
-  'levothyroxine:50mcg|tablet||',
+  'levothyroxine:0.05mg|tablet||',
 ];
 
 const allKnowledgeCount = () => Object.keys(KNOWLEDGE).length;
@@ -735,7 +863,11 @@ const allVocabTerms = () => {
   const out = new Set();
   for (const e of Object.values(KNOWLEDGE)) {
     [e.genericName, ...e.aliases, ...e.exampleBrands].forEach((s) => {
-      String(s || '').toLowerCase().split(/[^a-z]+/).filter((w) => w.length >= 4).forEach((w) => out.add(w));
+      String(s || '')
+        .toLowerCase()
+        .split(/[^a-z]+/)
+        .filter((w) => w.length >= 4)
+        .forEach((w) => out.add(w));
     });
   }
   return [...out];

@@ -3,6 +3,7 @@
 // Never calls Gemini for text search (Gemini is reserved for packaging photo scanning).
 
 const mongoose = require('mongoose');
+const catalog = require('./catalogRecords');
 const Product = require('../models/MedicineProduct');
 const RegulatoryRecord = require('../models/RegulatoryRecord');
 const MedicineRequest = require('../models/MedicineRequest');
@@ -91,15 +92,24 @@ const getBundledIndex = () => {
 
   for (const j of ds.janAushadhi()) {
     const e = ensure(j.key);
-    if (e) { e.janItems.push(j); e.searchNames.add(j.name); }
+    if (e) {
+      e.janItems.push(j);
+      e.searchNames.add(j.name);
+    }
   }
   for (const r of ds.ceilings()) {
     const e = ensure(r.key);
-    if (e) { e.ceilings.push(r); e.searchNames.add(`${r.drug} ${r.form}`); }
+    if (e) {
+      e.ceilings.push(r);
+      e.searchNames.add(`${r.drug} ${r.form}`);
+    }
   }
   for (const r of ds.retailPrices()) {
     const e = ensure(r.key);
-    if (e) { e.retail.push(r); e.searchNames.add(r.composition); }
+    if (e) {
+      e.retail.push(r);
+      e.searchNames.add(r.composition);
+    }
   }
   // Ensure curated featured examples exist even if not matched verbatim in CSV.
   for (const k of knowledge.FEATURED_EXAMPLES) ensure(k);
@@ -110,7 +120,10 @@ const getBundledIndex = () => {
   const vocab = new Set(knowledge.allVocabTerms());
   for (const e of byKey.values()) {
     for (const ing of e.parsed.ingredients) {
-      ing.nameLower.split(/[^a-z]+/).filter((w) => w.length >= 4).forEach((w) => vocab.add(w));
+      ing.nameLower
+        .split(/[^a-z]+/)
+        .filter((w) => w.length >= 4)
+        .forEach((w) => vocab.add(w));
     }
   }
   cachedIndex = { byKey, bySalt, vocab: [...vocab] };
@@ -157,17 +170,23 @@ const buildCard = (key, meta = {}) => {
 const correctOffline = (text) => {
   const idx = getBundledIndex();
   const words = normalizeText(text).split(/\s+/).filter(Boolean);
-  return words.map((t) => {
-    if (!/^[a-z]{4,}$/.test(t) || idx.vocab.includes(t)) return t;
-    const max = t.length <= 5 ? 1 : 2;
-    let best = null, bd = 9;
-    for (const w of idx.vocab) {
-      if (w[0] !== t[0] || Math.abs(w.length - t.length) > max) continue;
-      const d = lev(t, w, max);
-      if (d < bd) { bd = d; best = w; }
-    }
-    return best && bd <= max ? best : t;
-  }).join(' ');
+  return words
+    .map((t) => {
+      if (!/^[a-z]{4,}$/.test(t) || idx.vocab.includes(t)) return t;
+      const max = t.length <= 5 ? 1 : 2;
+      let best = null,
+        bd = 9;
+      for (const w of idx.vocab) {
+        if (w[0] !== t[0] || Math.abs(w.length - t.length) > max) continue;
+        const d = lev(t, w, max);
+        if (d < bd) {
+          bd = d;
+          best = w;
+        }
+      }
+      return best && bd <= max ? best : t;
+    })
+    .join(' ');
 };
 
 const matchesFilters = (card, { form, strength }) => {
@@ -177,7 +196,9 @@ const matchesFilters = (card, { form, strength }) => {
     const sNum = sNorm.replace(/[^0-9.]/g, '');
     const hit = card.ingredients.some((i) => {
       const combined = `${i.strength}${i.unit}`.toLowerCase();
-      return combined === sNorm || (sNum && i.strength === sNum);
+      return /^[0-9.]+$/.test(sNorm)
+        ? i.strength === sNum
+        : Boolean(c.canonicalStrength(sNorm)) && c.canonicalStrength(combined) === c.canonicalStrength(sNorm);
     });
     if (!hit) return false;
   }
@@ -210,11 +231,19 @@ const getCoverage = async () => {
   };
 };
 
-const featuredExamples = () => knowledge.FEATURED_EXAMPLES
-  .map((key) => buildCard(key, { matchedVia: 'example', score: 100 }))
-  .filter(Boolean);
+const featuredExamples = () =>
+  knowledge.FEATURED_EXAMPLES.map((key) => buildCard(key, { matchedVia: 'example', score: 100 })).filter(
+    Boolean,
+  );
 
-const discover = async ({ q = '', form = '', strength = '', manufacturer = '', barcode = '', limit = 24 } = {}) => {
+const discover = async ({
+  q = '',
+  form = '',
+  strength = '',
+  manufacturer = '',
+  barcode = '',
+  limit = 24,
+} = {}) => {
   const rawQ = String(q || '').trim();
   const rawMfr = String(manufacturer || '').trim();
   const rawBarcode = String(barcode || '').trim();
@@ -234,29 +263,48 @@ const discover = async ({ q = '', form = '', strength = '', manufacturer = '', b
   const runSearch = async (queryText) => {
     const idx = getBundledIndex();
     const candidates = new Map();
+    const records = new Map();
+    const requested = catalog.strengths(queryText);
+    if (strength && c.canonicalStrength(strength)) requested.push(c.canonicalStrength(strength));
+    const queryForm = c.formOf(queryText);
+    const queryRelease = c.releaseOf(queryText);
+    const otherForm = catalog.forms
+      .slice(2)
+      .find((f) => new RegExp('\\b' + f + 's?\\b', 'i').test(queryText));
     const upsert = (key, meta) => {
       if (!key) return;
       const existing = candidates.get(key);
       if (!existing || meta.score > existing.score) candidates.set(key, meta);
       else if (meta.brandExamples?.length) {
-        existing.brandExamples = [...new Set([...(existing.brandExamples || []), ...meta.brandExamples])].slice(0, 6);
+        existing.brandExamples = [
+          ...new Set([...(existing.brandExamples || []), ...meta.brandExamples]),
+        ].slice(0, 6);
       }
     };
 
     const qNorm = normalizeText(queryText);
     const expanded = expandQuery(queryText);
     const eNorm = normalizeText(expanded);
-    const qTokens = eNorm.split(/\s+/).filter((t) => t && !/^(tab|tablets?|cap|capsules?|mg|mcg|g|iu)$/.test(t));
-    const qStrengths = [...String(queryText).toLowerCase().matchAll(/(\d+(?:\.\d+)?)\s*(mg|mcg|gm|g|iu)/g)]
-      .map((m) => `${m[1]}${m[2].replace('gm', 'g')}`);
-    const qNums = qStrengths.length ? [] : eNorm.split(/\s+/).filter((w) => /^\d+(\.\d+)?$/.test(w));
+    const qTokens = eNorm
+      .split(/\s+/)
+      .filter((t) => t && !/^(tab|tablets?|cap|capsules?|mg|mcg|g|iu)$/.test(t));
+    const qStrengths = [
+      ...String(queryText)
+        .toLowerCase()
+        .matchAll(/(\d+(?:\.\d+)?)\s*(mg|mcg|gm|g|iu)/g),
+    ].map((m) => `${m[1]}${m[2].replace('gm', 'g')}`);
+    const qNums =
+      qStrengths.length || /[a-z]-?\(\d+-/i.test(queryText)
+        ? []
+        : eNorm.split(/\s+/).filter((w) => /^\d+(\.\d+)?$/.test(w));
 
     // 1. Exact barcode match in DB (if provided or query looks like an EAN/GTIN barcode).
     const code = rawBarcode || (/^\d{8,14}$/.test(rawQ) ? rawQ : '');
     if (code && dbUp()) {
       const barcodeHits = await Product.find({ barcode: code }).limit(20).lean();
       for (const p of barcodeHits) {
-        upsert(p.cmpKey, {
+        records.set(String(p._id), { ...catalog.product(p), matchedVia: 'barcode', score: 125 });
+        upsert(catalog.product(p).comparisonKey, {
           title: p.name,
           matchedVia: 'barcode',
           matchedValue: code,
@@ -269,7 +317,7 @@ const discover = async ({ q = '', form = '', strength = '', manufacturer = '', b
 
     // 2. Direct composition parsing (e.g., "paracetamol 650mg tablet").
     const typed = c.parseGeneric(queryText) || c.parseGeneric(expanded);
-    if (typed?.key) {
+    if (typed?.key && !code && idx.byKey.has(typed.key)) {
       upsert(typed.key, { matchedVia: 'composition', matchedValue: queryText, score: 110 });
     }
 
@@ -283,14 +331,24 @@ const discover = async ({ q = '', form = '', strength = '', manufacturer = '', b
         const saltKeys = idx.bySalt.get(hit.saltKey) || [];
         const preferred = hit.entry.defaultKey;
         if (preferred) {
-          upsert(preferred, { matchedVia: hit.matchedVia, matchedValue: hit.matchedValue, score: hit.score + 5 });
+          upsert(preferred, {
+            matchedVia: hit.matchedVia,
+            matchedValue: hit.matchedValue,
+            score: hit.score + 5,
+          });
         }
         // Include matching strengths/forms from bundled Jan Aushadhi & NPPA for that salt.
         for (const k of saltKeys) {
           const parsed = idx.byKey.get(k)?.parsed;
-          const strengthOk = qStrengths.every((s) => k.includes(`:${s}`)) && qNums.every((n) => parsed?.ingredients.some((i) => i.strength === n));
+          const strengthOk =
+            qStrengths.every((s) => k.includes(`:${s}`)) &&
+            qNums.every((n) => parsed?.ingredients.some((i) => i.strength === n));
           if (strengthOk) {
-            upsert(k, { matchedVia: hit.matchedVia, matchedValue: hit.matchedValue, score: hit.score + (qStrengths.length || qNums.length ? 8 : 0) });
+            upsert(k, {
+              matchedVia: hit.matchedVia,
+              matchedValue: hit.matchedValue,
+              score: hit.score + (qStrengths.length || qNums.length ? 8 : 0),
+            });
           }
         }
       }
@@ -314,64 +372,97 @@ const discover = async ({ q = '', form = '', strength = '', manufacturer = '', b
       }
     }
 
-    // 5. MongoDB MedicineProduct search (brands, salts, aliases, chemical name, manufacturer).
-    if (dbUp() && (queryText.length >= 2 || rawMfr.length >= 2)) {
-      const hasProducts = await Product.exists({ tokens: { $exists: true } });
-      if (hasProducts) {
-        const clauses = [];
-        if (queryText.length >= 2) {
-          const flex = new RegExp(`^${eNorm.split(/\s+/).filter(Boolean).map(esc).join('[^a-z0-9]*')}`, 'i');
-          const tokenRe = qTokens.map((t) => new RegExp(`^${esc(t)}`, 'i'));
-          clauses.push({
-            $or: [
-              { nameLower: flex },
-              { aliases: new RegExp(esc(qNorm), 'i') },
-              { chemicalName: new RegExp(esc(queryText), 'i') },
-              { genericName: new RegExp(esc(eNorm), 'i') },
-              ...(tokenRe.length ? [{ $and: tokenRe.map((r) => ({ tokens: r })) }] : []),
-            ],
-          });
-        }
-        if (rawMfr.length >= 2) {
-          clauses.push({ manufacturer: new RegExp(esc(rawMfr), 'i') });
-        }
-        const query = clauses.length === 1 ? clauses[0] : { $and: clauses };
-        const rows = await Product.find(query)
-          .select('name manufacturer cmpKey discontinued chemicalName aliases genericName')
-          .limit(120)
-          .lean();
-        for (const p of rows) {
-          if (!p.cmpKey) continue;
-          const via = rawMfr && !queryText ? 'manufacturer'
-            : p.chemicalName && p.chemicalName.toLowerCase().includes(queryText.toLowerCase()) ? 'chemical name'
-              : p.aliases?.some((a) => a.toLowerCase().includes(qNorm)) ? 'alias'
-                : 'brand';
-          const exactBrand = p.name.toLowerCase().startsWith(queryText.toLowerCase());
-          upsert(p.cmpKey, {
-            title: exactBrand ? `${p.name} (${parseKey(p.cmpKey)?.compositionSummary || ''})` : undefined,
-            matchedVia: via,
-            matchedValue: via === 'manufacturer' ? p.manufacturer : p.name,
-            brandExamples: [p.name],
-            manufacturer: p.manufacturer,
-            score: (exactBrand ? 92 : 70) - (p.discontinued ? 10 : 0),
-          });
-        }
+    const words = normalizeText(expanded).split(' ').filter(Boolean);
+    const terms = words.filter((t) => !/^\d/.test(t) && !['mg', 'mcg', 'g', 'iu'].includes(t));
+    if (!rawMfr && !code && terms.length && !queryRelease && !typed?.key) {
+      for (const r of catalog.entries().values()) {
+        if (
+          catalog.matches(r, terms, form, requested) &&
+          qNums.every((n) => new RegExp('\\b' + n + '(?![0-9])').test(r.title))
+        )
+          records.set(r.key, r);
       }
     }
-
-    const cards = [];
+    if (dbUp() && !code && (queryText.length >= 2 || rawMfr.length >= 2)) {
+      const where = { discontinued: { $ne: true } };
+      if (rawMfr) where.manufacturer = new RegExp(esc(rawMfr), 'i');
+      if (form && form !== 'all') where.dosageForm = form;
+      const prefix = rawQ
+        .toLowerCase()
+        .replace(/[^a-z0-9.]+/g, ' ')
+        .trim()
+        .split(' ')
+        .filter(Boolean);
+      if (prefix.length) {
+        const re = new RegExp('^' + prefix.map(esc).join('[^a-z0-9]*'));
+        where.$or = [
+          { nameLower: re },
+          { aliases: qNorm },
+          { genericName: eNorm },
+          { chemicalName: queryText },
+          {
+            $and: prefix
+              .filter((t) => !['mg', 'g', 'mcg', 'iu'].includes(t))
+              .map((t) => ({ tokens: new RegExp('^' + esc(t)) })),
+          },
+        ].filter((x) => !x.$and || x.$and.length);
+      }
+      const rows = await Product.find(where).limit(100).lean();
+      for (const p of rows) {
+        const r = catalog.product(p);
+        if (typed?.key && idx.byKey.has(typed.key) && p.cmpKey !== typed.key) continue;
+        if (requested.length && !requested.every((x) => catalog.strengths(p.compText || '').includes(x)))
+          continue;
+        if (queryRelease && (!p.cmpKey || p.cmpKey.split('|')[2] !== queryRelease)) continue;
+        if (queryForm && queryForm !== r.dosageForm) continue;
+        if (otherForm && otherForm !== 'insulin' && otherForm !== r.dosageForm) continue;
+        if (qNums.some((n) => !new RegExp('\\b' + n + '(?![0-9])').test(p.name + ' ' + p.compText))) continue;
+        r.score = p.nameLower.startsWith(queryText.toLowerCase()) ? 114 : 58;
+        records.set(r.key, r);
+      }
+    }
+    const cards = [...records.values()].filter(
+      (x) =>
+        !strength ||
+        catalog
+          .strengths(x.title + ' ' + (x.composition || ''))
+          .some((v) => v === c.canonicalStrength(strength) || String(parseFloat(v)) === strength),
+    );
     for (const [key, meta] of candidates.entries()) {
       const card = buildCard(key, meta);
-      if (!card) continue;
+      if (
+        (code && meta.matchedVia !== 'barcode') ||
+        !card ||
+        otherForm ||
+        (queryForm && card.dosageForm !== queryForm) ||
+        (queryRelease && card.releaseType !== queryRelease)
+      )
+        continue;
+      if (
+        requested.some((x) => !card.ingredients.some((i) => c.canonicalStrength(i.strength + i.unit) === x))
+      )
+        continue;
+      if (
+        qNums.some((n) => !card.ingredients.some((i) => i.strength === n)) &&
+        !['brand', 'chemical name'].includes(meta.matchedVia)
+      )
+        continue;
+      if (typed?.key && idx.byKey.has(typed.key) && key !== typed.key) continue;
       if (!matchesFilters(card, { form, strength })) continue;
-      if (rawMfr && !card.manufacturer?.toLowerCase().includes(rawMfr.toLowerCase()) && !dbUp()) {
+      if (rawMfr && !card.manufacturer?.toLowerCase().includes(rawMfr.toLowerCase())) {
         // When DB isn't available, don't falsely claim manufacturer match on unrelated entries.
         continue;
       }
       cards.push(card);
     }
 
-    cards.sort((a, b) => (b.score - a.score) || (b.hasMedicalInfo - a.hasMedicalInfo) || (b.hasJanAushadhi - a.hasJanAushadhi) || a.title.localeCompare(b.title));
+    cards.sort(
+      (a, b) =>
+        b.score - a.score ||
+        b.hasMedicalInfo - a.hasMedicalInfo ||
+        b.hasJanAushadhi - a.hasJanAushadhi ||
+        a.title.localeCompare(b.title),
+    );
     return cards;
   };
 
@@ -404,7 +495,9 @@ const discover = async ({ q = '', form = '', strength = '', manufacturer = '', b
 
 // Smart autocomplete suggestions covering Generic, Brand, Alias, Chemical name & Manufacturer.
 const suggestSmart = async (rawQ) => {
-  const q = String(rawQ || '').trim().slice(0, 60);
+  const q = String(rawQ || '')
+    .trim()
+    .slice(0, 60);
   if (q.length < 2) return [];
   const ql = normalizeText(q);
   const out = [];
@@ -418,18 +511,23 @@ const suggestSmart = async (rawQ) => {
 
   // Curated knowledge matches (generics, chemical names, aliases, example brands).
   for (const hit of knowledge.searchKnowledge(q).slice(0, 6)) {
-    const type = hit.matchedVia === 'brand' ? 'brand'
-      : hit.matchedVia === 'alias' ? 'alias'
-        : hit.matchedVia === 'chemical name' ? 'chemical'
-          : 'salt';
+    const type =
+      hit.matchedVia === 'brand'
+        ? 'brand'
+        : hit.matchedVia === 'alias'
+          ? 'alias'
+          : hit.matchedVia === 'chemical name'
+            ? 'chemical'
+            : 'salt';
     push({
       type,
       label: hit.matchedVia === 'generic name' ? hit.entry.displayName : `${hit.matchedValue}`,
-      sub: hit.matchedVia === 'generic name'
-        ? hit.entry.category
-        : `${hit.entry.displayName} · matched ${hit.matchedVia}`,
+      sub:
+        hit.matchedVia === 'generic name'
+          ? hit.entry.category
+          : `${hit.entry.displayName} · matched ${hit.matchedVia}`,
       value: hit.entry.defaultKey ? hit.matchedValue : hit.entry.genericName,
-      key: hit.entry.defaultKey || null,
+      key: null,
     });
   }
 
@@ -452,8 +550,12 @@ const suggestSmart = async (rawQ) => {
   if (dbUp() && (await Product.exists({ tokens: { $exists: true } }))) {
     const flex = new RegExp(`^${ql.split(/\s+/).filter(Boolean).map(esc).join('[^a-z0-9]*')}`, 'i');
     const rows = await Product.find({
-      $or: [{ nameLower: flex }, { manufacturer: new RegExp(esc(q), 'i') }],
-    }).select('name manufacturer packLabel cmpKey discontinued').limit(25).lean();
+      nameLower: new RegExp(flex.source),
+      discontinued: { $ne: true },
+    })
+      .select('name manufacturer packLabel cmpKey discontinued')
+      .limit(25)
+      .lean();
     for (const r of rows) {
       if (out.length >= 12) break;
       push({
@@ -461,7 +563,7 @@ const suggestSmart = async (rawQ) => {
         label: r.name,
         sub: `${r.manufacturer} · ${r.packLabel}${r.discontinued ? ' · discontinued' : ''}`,
         value: r.name,
-        key: r.cmpKey || null,
+        key: 'brand:' + r._id,
       });
     }
   }
@@ -474,18 +576,28 @@ const buildPriceSummary = (priceData) => {
   const janUnits = (priceData.janAushadhi?.items || [])
     .filter((j) => j.perUnit != null)
     .map((j) => j.perUnit);
-  const ceilingUnits = (priceData.government?.ceilings || []).map((r) => r.price);
-  const quotes = [
-    ...(priceData.online?.quotes || []),
-    ...(priceData.nearby?.quotes || []),
-  ].filter((q) => q.freshness?.usableForSavings);
+  const ceilingUnits = (priceData.government?.ceilings || [])
+    .filter((x) => !x.revised && x.freshness?.status === 'current')
+    .map((r) => r.price);
+  const quotes = [...(priceData.online?.quotes || []), ...(priceData.nearby?.quotes || [])].filter(
+    (q) => q.inStock === true && q.freshness?.usableForSavings,
+  );
   const quoteUnits = quotes.map((q) => q.perUnit);
-  const range = (arr) => (arr.length ? { min: +Math.min(...arr).toFixed(2), max: +Math.max(...arr).toFixed(2), count: arr.length } : null);
+  const range = (arr) =>
+    arr.length
+      ? { min: +Math.min(...arr).toFixed(2), max: +Math.max(...arr).toFixed(2), count: arr.length }
+      : null;
 
   return {
     note: 'Each price type is shown separately. MRP, government ceilings (excl. GST), undated listings, and submitted pharmacy quotes are never blended into one range.',
     janAushadhi: range(janUnits)
-      ? { ...range(janUnits), unit: 'per unit', asOf: priceData.janAushadhi.asOf, freshness: priceData.janAushadhi.freshness, label: 'PMBI Jan Aushadhi MRP' }
+      ? {
+          ...range(janUnits),
+          unit: 'per unit',
+          asOf: priceData.janAushadhi.asOf,
+          freshness: priceData.janAushadhi.freshness,
+          label: 'PMBI Jan Aushadhi MRP',
+        }
       : null,
     governmentCeiling: range(ceilingUnits)
       ? { ...range(ceilingUnits), unit: 'per unit (excl. GST)', label: 'NPPA ceiling reference' }
@@ -493,38 +605,64 @@ const buildPriceSummary = (priceData) => {
     observedQuotes: range(quoteUnits)
       ? { ...range(quoteUnits), unit: 'per unit', label: 'Current submitted/feed quotes' }
       : null,
-    undatedBrandMedian: priceData.payingMore?.typicalOldListingPerUnit != null
-      ? { median: priceData.payingMore.typicalOldListingPerUnit, total: priceData.brands?.total || 0, label: 'Undated old listing median (not current price)' }
-      : null,
+    undatedBrandMedian:
+      priceData.payingMore?.typicalOldListingPerUnit != null
+        ? {
+            median: priceData.payingMore.typicalOldListingPerUnit,
+            total: priceData.brands?.total || 0,
+            label: 'Undated old listing median (not current price)',
+          }
+        : null,
   };
 };
 
 // Unified Medicine Profile combining identity, composition, medical info, regulatory records, and pricing.
-const getProfile = async ({ key, paid = null, packQty = null, pin = null, owner = null }) => {
+const getProfile = async ({
+  key,
+  paid = null,
+  packQty = null,
+  pin = null,
+  owner = null,
+  billDate = null,
+}) => {
+  if (/^(jan|brand|nppa):/.test(key)) {
+    const record = await catalog.lookup(key);
+    if (!record) return null;
+    if (!record.comparisonKey) return { record, key };
+    const profile = await getProfile({ key: record.comparisonKey, paid, packQty, pin, owner, billDate });
+    return profile ? { ...profile, product: record } : { record, key };
+  }
+  if (key === 'levothyroxine:50mcg|tablet||') key = 'levothyroxine:0.05mg|tablet||';
+  if (!getBundledIndex().byKey.has(key) && !(dbUp() && (await Product.exists({ cmpKey: key })))) return null;
   const parsed = parseKey(key);
   if (!parsed) return null;
 
   const info = knowledge.getKnowledge(key);
-  const priceData = await compare({ key, paid, packQty, pin, owner });
+  const priceData = await compare({ key, paid, packQty, pin, owner, billDate });
   const idx = getBundledIndex();
 
   // Available strengths & formulations sharing the same primary salt(s).
   const variantKeys = idx.bySalt.get(parsed.saltKey) || [key];
-  const formulations = variantKeys.map((k) => {
-    const p = parseKey(k);
-    return p ? {
-      key: k,
-      label: `${p.ingredients.map((i) => i.displayStrength).join(' + ')} ${titleCase(p.dosageForm)}${p.releaseType ? ` (${p.releaseType}-release)` : ''}${p.variant ? ` · ${p.variant}` : ''}`,
-      dosageForm: p.dosageForm,
-      releaseType: p.releaseType || 'standard',
-      isCurrent: k === key,
-    } : null;
-  }).filter(Boolean).sort((a, b) => a.label.localeCompare(b.label));
+  const formulations = variantKeys
+    .map((k) => {
+      const p = parseKey(k);
+      return p
+        ? {
+            key: k,
+            label: `${p.ingredients.map((i) => i.displayStrength).join(' + ')} ${titleCase(p.dosageForm)}${p.releaseType ? ` (${p.releaseType}-release)` : ''}${p.variant ? ` · ${p.variant}` : ''}`,
+            dosageForm: p.dosageForm,
+            releaseType: p.releaseType || 'standard',
+            isCurrent: k === key,
+          }
+        : null;
+    })
+    .filter(Boolean)
+    .sort((a, b) => a.label.localeCompare(b.label));
 
   // Manufacturers & brand names from loaded brands (or curated examples as fallback).
   const brandNames = priceData.brands?.items?.length
     ? [...new Set(priceData.brands.items.map((b) => b.name))].slice(0, 15)
-    : (info?.exampleBrands || []);
+    : info?.exampleBrands || [];
   const manufacturers = priceData.brands?.items?.length
     ? [...new Set(priceData.brands.items.map((b) => b.manufacturer).filter(Boolean))].slice(0, 10)
     : [];
@@ -532,39 +670,78 @@ const getProfile = async ({ key, paid = null, packQty = null, pin = null, owner 
   // Separate RegulatoryRecord collection (if MongoDB is connected).
   let dbRegRecords = [];
   if (dbUp()) {
-    const saltRegex = new RegExp(`^${esc(parsed.ingredients[0].nameLower)}`, 'i');
     dbRegRecords = await RegulatoryRecord.find({
-      $or: [{ cmpKey: key }, { genericName: saltRegex }],
-    }).sort({ regulator: 1 }).lean();
+      cmpKey: key,
+    })
+      .sort({ regulator: 1 })
+      .lean();
   }
   const regulatoryRecords = dbRegRecords.length
     ? dbRegRecords.map((r) => ({
-      id: r._id,
-      regulator: r.regulator,
-      jurisdiction: r.jurisdiction,
-      status: r.status,
-      approvalDate: r.approvalDate,
-      approvalReference: r.approvalReference,
-      manufacturer: r.manufacturer,
-      marketer: r.marketer,
-      sourceName: r.sourceName,
-      sourceUrl: r.sourceUrl,
-      verificationStatus: r.verificationStatus,
-      notes: r.notes,
-      verifiedAt: r.verifiedAt,
-    }))
+        id: r._id,
+        regulator: r.regulator,
+        jurisdiction: r.jurisdiction,
+        status: r.status,
+        approvalDate: r.approvalDate,
+        approvalReference: r.approvalReference,
+        manufacturer: r.manufacturer,
+        marketer: r.marketer,
+        sourceName: r.sourceName,
+        sourceUrl: r.sourceUrl,
+        verificationStatus: r.verificationStatus,
+        notes: r.notes,
+        verifiedAt: r.verifiedAt,
+      }))
     : knowledge.baselineRegulatoryRecords({
-      genericName: info?.genericName || titleCase(parsed.ingredients.map((i) => i.name).join(' + ')),
-      manufacturer: manufacturers[0] || null,
-    });
+        genericName: info?.genericName || titleCase(parsed.ingredients.map((i) => i.name).join(' + ')),
+        manufacturer: manufacturers[0] || null,
+      });
 
   const dataSources = [
-    ...(info ? [{ name: 'BillLens curated educational summary', type: 'medical_info', status: 'loaded', note: info.sourceNote }] : []),
-    { name: `PMBI Jan Aushadhi MRP list (${ds.JA_DATE})`, type: 'price', status: priceData.janAushadhi.items.length ? 'matched' : 'not_matched', url: knowledge.OFFICIAL_PORTALS.janAushadhi.url, freshness: priceData.janAushadhi.freshness },
-    { name: 'NPPA ceiling prices 2026', type: 'regulatory_price', status: priceData.government.ceilings.length ? 'matched' : 'not_matched', url: knowledge.OFFICIAL_PORTALS.pharmaSahiDaam.url, note: 'Unverified against gazette unless marked.' },
-    { name: 'NPPA notified retail prices 2026', type: 'regulatory_price', status: priceData.government.retailPrices.length ? 'matched' : 'not_matched', url: knowledge.OFFICIAL_PORTALS.pharmaSahiDaam.url },
-    { name: 'Brand listings dataset', type: 'catalog', status: priceData.brands.status, note: priceData.brands.total ? `${priceData.brands.total} matching brand listings (undated prices).` : 'No matching brand listings loaded.' },
-    { name: 'CDSCO & US FDA regulatory portals', type: 'regulatory', status: dbRegRecords.length ? 'matched' : 'link_only', url: knowledge.OFFICIAL_PORTALS.cdscoDrugs.url },
+    ...(info
+      ? [
+          {
+            name: 'BillLens curated educational summary',
+            type: 'medical_info',
+            status: 'loaded',
+            note: info.sourceNote,
+          },
+        ]
+      : []),
+    {
+      name: `PMBI Jan Aushadhi MRP list (${ds.JA_DATE})`,
+      type: 'price',
+      status: priceData.janAushadhi.items.length ? 'matched' : 'not_matched',
+      url: knowledge.OFFICIAL_PORTALS.janAushadhi.url,
+      freshness: priceData.janAushadhi.freshness,
+    },
+    {
+      name: 'NPPA ceiling prices 2026',
+      type: 'regulatory_price',
+      status: priceData.government.ceilings.length ? 'matched' : 'not_matched',
+      url: knowledge.OFFICIAL_PORTALS.pharmaSahiDaam.url,
+      note: 'Unverified against gazette unless marked.',
+    },
+    {
+      name: 'NPPA notified retail prices 2026',
+      type: 'regulatory_price',
+      status: priceData.government.retailPrices.length ? 'matched' : 'not_matched',
+      url: knowledge.OFFICIAL_PORTALS.pharmaSahiDaam.url,
+    },
+    {
+      name: 'Brand listings dataset',
+      type: 'catalog',
+      status: priceData.brands.status,
+      note: priceData.brands.total
+        ? `${priceData.brands.total} matching brand listings (historical or undated prices).`
+        : 'No matching brand listings loaded.',
+    },
+    {
+      name: 'CDSCO & US FDA regulatory portals',
+      type: 'regulatory',
+      status: dbRegRecords.length ? 'matched' : 'link_only',
+      url: knowledge.OFFICIAL_PORTALS.cdscoDrugs.url,
+    },
   ];
 
   return {
@@ -584,7 +761,12 @@ const getProfile = async ({ key, paid = null, packQty = null, pin = null, owner 
       manufacturers,
     },
     composition: {
-      ingredients: parsed.ingredients.map(({ name, strength, unit, displayStrength }) => ({ name, strength, unit, displayStrength })),
+      ingredients: parsed.ingredients.map(({ name, strength, unit, displayStrength }) => ({
+        name,
+        strength,
+        unit,
+        displayStrength,
+      })),
       description: parsed.description,
       availableFormulations: formulations,
     },
@@ -595,13 +777,18 @@ const getProfile = async ({ key, paid = null, packQty = null, pin = null, owner 
       warnings: info?.warnings || [],
       interactions: info?.interactions || [],
       storage: info?.storage || null,
-      prescriptionRequired: info?.prescriptionRequired || 'Verify prescription requirement on the printed pack label.',
-      sourceNote: info?.sourceNote || 'Detailed educational information is not yet recorded for this medicine in the local catalog. Consult your doctor or pharmacist.',
+      prescriptionRequired:
+        info?.prescriptionRequired || 'Verify prescription requirement on the printed pack label.',
+      sourceNote:
+        info?.sourceNote ||
+        'Detailed educational information is not yet recorded for this medicine in the local catalog. Consult your doctor or pharmacist.',
     },
+    usProducts: require('./usProducts').records(key),
     regulatory: {
       records: regulatoryRecords,
       portals: Object.values(knowledge.OFFICIAL_PORTALS),
-      disclaimer: 'Do not rely on a simple approved/unapproved badge. In India, check CDSCO and state licensing records; absence from a published central new-drug list does not prove a medicine is unapproved.',
+      disclaimer:
+        'Do not rely on a simple approved/unapproved badge. In India, check CDSCO and state licensing records; absence from a published central new-drug list does not prove a medicine is unapproved.',
     },
     priceSummary: buildPriceSummary(priceData),
     priceIntelligence: priceData,
